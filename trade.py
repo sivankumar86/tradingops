@@ -1,10 +1,6 @@
 from samco_ops import login, getQuote, placeOrder
 
-# requestBody={
-#   "userId": "REDACTED_USER",
-#   "password": "REDACTED_PASSWORD",
-#   "yob": "1965"
-# }
+
 
 requestBody={
   "userId": "REDACTED_USER",
