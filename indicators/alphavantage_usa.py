@@ -5,7 +5,9 @@ import requests
 
 
 def get_usmarket(symbol) -> list:
-    api_key = os.environ.get("ALPHAVANTAGE_API_KEY", "REDACTED_ALPHAVANTAGE_KEY")
+    api_key = os.environ.get("ALPHAVANTAGE_API_KEY")
+    if not api_key:
+        raise ValueError("ALPHAVANTAGE_API_KEY environment variable is required")
     url = f'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol={symbol}&apikey={api_key}'  # &outputsize=full
     message = "unexpected response"
     for attempt in range(4):

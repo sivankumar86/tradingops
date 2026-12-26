@@ -82,7 +82,7 @@ def send_email_details(output):
     source = os.environ.get("SES_FROM_EMAIL", "tradingops@anaithum.com")
     to_addresses = [
         address.strip()
-        for address in os.environ.get("SES_TO_EMAIL", "redacted@example.com").split(",")
+        for address in os.environ["SES_TO_EMAIL"].split(",")
         if address.strip()
     ]
 

@@ -34,11 +34,16 @@ if [[ -z "$SAMCO_API_KEY" || -z "$SAMCO_API_SECRET" ]]; then
   echo "Samco API key and secret are required." >&2
   exit 1
 fi
-read -rsp "AlphaVantage API key (blank = template default): " ALPHAVANTAGE_API_KEY; echo
+read -rsp "AlphaVantage API key: " ALPHAVANTAGE_API_KEY; echo
 read -rp "SES region [ap-southeast-2]: " SES_REGION; SES_REGION="${SES_REGION:-ap-southeast-2}"
 read -rp "SES from email [tradingops@anaithum.com]: " SES_FROM_EMAIL; SES_FROM_EMAIL="${SES_FROM_EMAIL:-tradingops@anaithum.com}"
-read -rp "SES to email(s) [redacted@example.com]: " SES_TO_EMAIL; SES_TO_EMAIL="${SES_TO_EMAIL:-redacted@example.com}"
+read -rp "SES to email(s): " SES_TO_EMAIL
 read -rp "SES verified identity domain [anaithum.com]: " SES_IDENTITY_DOMAIN; SES_IDENTITY_DOMAIN="${SES_IDENTITY_DOMAIN:-anaithum.com}"
+
+if [[ -z "$ALPHAVANTAGE_API_KEY" || -z "$SES_TO_EMAIL" ]]; then
+  echo "AlphaVantage API key and SES recipient email are required." >&2
+  exit 1
+fi
 
 if ! aws s3api head-bucket --bucket "$ARTIFACT_BUCKET" --region "$REGION" 2>/dev/null; then
   echo "Creating artifact bucket $ARTIFACT_BUCKET ..."
@@ -80,10 +85,8 @@ OVERRIDES=(
   "SesFromEmail=$SES_FROM_EMAIL"
   "SesToEmail=$SES_TO_EMAIL"
   "SesIdentityDomain=$SES_IDENTITY_DOMAIN"
+  "AlphaVantageApiKey=$ALPHAVANTAGE_API_KEY"
 )
-if [[ -n "$ALPHAVANTAGE_API_KEY" ]]; then
-  OVERRIDES+=("AlphaVantageApiKey=$ALPHAVANTAGE_API_KEY")
-fi
 
 echo "Deploying CloudFormation stack ..."
 aws cloudformation deploy \

@@ -18,7 +18,7 @@ Parameters:
   AlphaVantageApiKey:
     Type: String
     NoEcho: true
-    Default: REDACTED_ALPHAVANTAGE_KEY
+    MinLength: 1
     Description: AlphaVantage API key used for US market data.
 
   SesRegion:
@@ -33,7 +33,7 @@ Parameters:
 
   SesToEmail:
     Type: String
-    Default: redacted@example.com
+    MinLength: 1
     Description: Recipient address(es), comma-separated.
 
   SesIdentityDomain:

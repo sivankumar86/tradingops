@@ -5,7 +5,7 @@ This directory deploys the daily trading analysis as an **AWS Lambda** function 
 - Schedule: `cron(0 18 * * ? *)` — every day at 18:00
 - Time zone: `Australia/Sydney` (AEST/AEDT handled automatically)
 - Lambda region: `ap-southeast-2` (default in the deploy script)
-- SES region: `ap-southeast-2` (where `anaithum.com` and the Gmail recipient are verified)
+- SES region: `ap-southeast-2` (where `anaithum.com` is verified)
 - Sender: `tradingops@anaithum.com`
 
 The template uses the AWS Serverless Application Model (SAM) transform, but it is deployed with normal `aws cloudformation` commands. SAM CLI is not required.
@@ -25,10 +25,10 @@ The template uses the AWS Serverless Application Model (SAM) transform, but it i
 |---|---|---|---|
 | `SamcoApiKey` | Yes | required | Samco OAuth app API key. |
 | `SamcoApiSecret` | Yes | required | Samco OAuth app API secret. |
-| `AlphaVantageApiKey` | Yes | `REDACTED_ALPHAVANTAGE_KEY` | US market data key. |
+| `AlphaVantageApiKey` | Yes | required | US market data key. |
 | `SesRegion` | No | `ap-southeast-2` | Region containing the verified SES identity. |
 | `SesFromEmail` | No | `tradingops@anaithum.com` | Sender address on the verified domain. |
-| `SesToEmail` | No | `redacted@example.com` | Recipient(s), comma-separated. |
+| `SesToEmail` | No | required | Recipient(s), comma-separated. |
 | `SesIdentityDomain` | No | `anaithum.com` | Verified SES domain used to scope IAM permissions. |
 | `SesConfigurationSet` | No | `my-first-configuration-set` | SES configuration set also used by the account/identity. Set empty if none. |
 | `SamcoFromDate` | No | `2024-10-11` | Start date for Samco index history. |
@@ -54,7 +54,7 @@ chmod +x cloudformation/deploy.sh
 ./cloudformation/deploy.sh
 ```
 
-The script prompts for the Samco credentials (input is hidden) and email settings, then:
+The script prompts for the Samco credentials, AlphaVantage key, and email settings (input is hidden for secrets), then:
 
 1. Creates an artifact bucket named `tradingops-cfn-artifacts-<account-id>-<region>` if needed.
 2. Installs Linux/Python 3.12 wheels into `cloudformation/.build/lambda`.
@@ -69,7 +69,7 @@ AWS_REGION=ap-southeast-2 STACK_NAME=tradingops ./cloudformation/deploy.sh
 ARTIFACT_BUCKET=my-existing-bucket ./cloudformation/deploy.sh
 ```
 
-To change the schedule or email settings later, edit the defaults in `template.yaml` and rerun the script, or pass the values through the script's prompts.
+To change the schedule or SES settings later, edit the defaults in `template.yaml` and rerun the script. The AlphaVantage key, Samco credentials, and recipient email are prompted on every run.
 
 ## Test after deployment
 
