@@ -36,7 +36,7 @@ The template uses the AWS Serverless Application Model (SAM) transform, but it i
 | `AdxChange3d` | No | `5.0` | Absolute ADX change over three daily bars that triggers an alert. |
 | `EventLookaheadDays` | No | `14` | Days ahead to show earnings and macro events. |
 | `EarningsBlackoutDays` | No | `14` | Days before earnings to flag `NO NEW TRADE`. |
-| `MacroBlackoutDays` | No | `1` | Days before macro events to flag `NO NEW TRADE`. |
+| `MacroBlackoutDays` | No | `1` | Days before FOMC decisions to flag `NO NEW TRADE`. |
 | `ScheduleExpression` | No | `cron(0 18 * * ? *)` | EventBridge schedule. |
 | `ScheduleTimezone` | No | `Australia/Sydney` | IANA time zone for the schedule. |
 
@@ -131,7 +131,7 @@ No DNS setting can guarantee Gmail inbox placement. Mark the first message as **
 ## Notes
 
 - ADX alerts fire when ADX moves at least `ADX_CHANGE_1D` in one daily bar or `ADX_CHANGE_3D` over three bars. They include +DI/-DI to show direction; ADX itself only measures trend strength.
-- Event alerts use a 14-day lookahead. Earnings (AlphaVantage) flag `NO NEW TRADE` for 14 days; macro releases (keyless US calendar) and FOMC flag `NO NEW TRADE` for the final day by default. Event dates can change, so verify before acting.
+- Event alerts use a 14-day lookahead for earnings and FOMC decisions only. Earnings (AlphaVantage) flag `NO NEW TRADE` for 14 days; FOMC decisions flag `NO NEW TRADE` for the final day by default. Weekly/monthly macro releases (jobless claims, payrolls, CPI, GDP) are intentionally excluded. Event dates can change, so verify before acting.
 - The AlphaVantage free key allows 25 requests/day. The script paces requests and stops retrying after the daily quota is exhausted; US errors are logged without failing the Samco/email portion.
 - To remove the resources:
 

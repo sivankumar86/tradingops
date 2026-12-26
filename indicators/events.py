@@ -8,7 +8,6 @@ import requests
 from bs4 import BeautifulSoup
 
 ALPHAVANTAGE_URL = "https://www.alphavantage.co/query"
-MACRO_CALENDAR_URL = "https://xoomar.com/api/markets/calendar"
 FOMC_CALENDAR_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 
 
@@ -65,42 +64,6 @@ def get_earnings_alerts(symbols, api_key, lookahead_days=14, blackout_days=14,
     return alerts
 
 
-def get_macro_calendar_alerts(lookahead_days=14, blackout_days=1,
-                              today=None, timeout=60):
-    """High-impact US macro releases from a keyless calendar feed."""
-    today = today or us_today()
-    end = today + timedelta(days=lookahead_days)
-
-    response = requests.get(MACRO_CALENDAR_URL, params={
-        "from": today.isoformat(),
-        "to": end.isoformat(),
-        "importance": "high",
-    }, timeout=timeout)
-    response.raise_for_status()
-    data = response.json()
-    rows = data.get("data", []) if isinstance(data, dict) else data
-
-    alerts = []
-    seen = set()
-    for row in rows:
-        try:
-            event_date = datetime.fromisoformat(
-                row["scheduledAt"].replace("Z", "+00:00")
-            ).astimezone(ZoneInfo("America/New_York")).date()
-        except (KeyError, ValueError):
-            continue
-        if not (today <= event_date <= end):
-            continue
-        name = row.get("eventName") or "US macro release"
-        key = (name, event_date)
-        if key in seen:
-            continue
-        seen.add(key)
-        days = (event_date - today).days
-        alerts.append(_alert("US_MACRO", event_date, name, days, blackout_days))
-    return alerts
-
-
 def get_fomc_alerts(lookahead_days=14, blackout_days=1, today=None, timeout=60):
     """FOMC decision dates from the Federal Reserve's official calendar."""
     today = today or us_today()
@@ -151,8 +114,6 @@ def get_us_event_alerts(symbols, alphavantage_api_key,
         ("earnings", lambda: get_earnings_alerts(
             symbols, alphavantage_api_key, lookahead_days,
             earnings_blackout_days, today)),
-        ("macro calendar", lambda: get_macro_calendar_alerts(
-            lookahead_days, macro_blackout_days, today)),
         ("FOMC", lambda: get_fomc_alerts(
             lookahead_days, macro_blackout_days, today)),
     ]

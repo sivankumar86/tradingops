@@ -74,7 +74,7 @@ Parameters:
   MacroBlackoutDays:
     Type: String
     Default: '1'
-    Description: Days before macro events to flag NO NEW TRADE.
+    Description: Days before FOMC decisions to flag NO NEW TRADE.
 
   ScheduleExpression:
     Type: String
