@@ -1,5 +1,5 @@
 import pandas as pd
-from ta.volatility import BollingerBands
+from ta.volatility import BollingerBands, AverageTrueRange
 from ta.momentum import RSIIndicator
 from ta.trend import ADXIndicator
 
@@ -64,4 +64,7 @@ def extract_technical(df) -> pd:
         | (df["adx_neg"] > df["adx_pos"])
     )
     df["bb_reversion_exit"] = (df["close"] >= df["bb_bbm"]) | df["bb_sell"]
+    indicator_atr = AverageTrueRange(high=df["high"], low=df["low"], close=df["close"], window=14)
+    df["atr"] = indicator_atr.average_true_range()
+    df["atr_pct"] = df["atr"] / df["close"]
     return df

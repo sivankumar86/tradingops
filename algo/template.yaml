@@ -1,0 +1,265 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Paper-trading algo for Indian ETFs using Samco market data. No real orders.
+
+Parameters:
+  SamcoApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 1
+    Description: Samco OAuth app API key.
+
+  SamcoApiSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 1
+    Description: Samco OAuth app API secret.
+
+  PaperCapital:
+    Type: String
+    Default: '50000'
+    Description: Virtual capital in INR (5% of 10,00,000).
+
+  SignalMap:
+    Type: String
+    Default: 'NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES'
+    Description: Signal index to paper ETF mapping (index:ETF, comma-separated).
+
+  RiskPerTradePct:
+    Type: String
+    Default: '1.0'
+    Description: Percentage of virtual equity risked per simulated trade.
+
+  PositionPctOfCapital:
+    Type: String
+    Default: '5.0'
+    Description: Simulated position size as a percentage of the 50,000 INR exercise allocation (5% = 2,500 INR).
+
+  MaxPositionPctOfCapital:
+    Type: String
+    Default: '10.0'
+    Description: Hard cap for the per-position percentage (10% = 5,000 INR).
+
+  MaxOpenPositions:
+    Type: String
+    Default: '5'
+    Description: Maximum simultaneous simulated positions.
+
+  DailyLossLimitPct:
+    Type: String
+    Default: '5.0'
+    Description: Stop new simulated entries after this daily loss percentage across all positions.
+
+  MaxTotalLossPct:
+    Type: String
+    Default: '5.0'
+    Description: Stop new simulated entries after this total loss percentage across all positions.
+
+  SlippageBps:
+    Type: String
+    Default: '5'
+    Description: Simulated slippage in basis points per fill.
+
+  AdjustBps:
+    Type: String
+    Default: '10'
+    Description: Limit-price adjustment per run for unfilled simulated orders.
+
+  MaxAdjustments:
+    Type: String
+    Default: '3'
+    Description: Maximum adjustments before a simulated entry is cancelled.
+
+  OrderTimeoutRuns:
+    Type: String
+    Default: '3'
+    Description: Runs after which an unfilled simulated entry is cancelled.
+
+  AtrMultiplier:
+    Type: String
+    Default: '1.5'
+    Description: ATR multiple used for simulated stops.
+
+  LookbackDays:
+    Type: String
+    Default: '180'
+    Description: Calendar days of daily candles requested from Samco.
+
+  RealTradingEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues:
+      - 'false'
+    Description: Safety interlock. This build is paper-only and cannot enable real orders.
+
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional comma-separated email addresses for paper summaries.
+
+  SesFromEmail:
+    Type: String
+    Default: tradingops@anaithum.com
+    Description: Verified SES sender address.
+
+  SesRegion:
+    Type: String
+    Default: ap-southeast-2
+    Description: Region where the SES identity is verified.
+
+  SesIdentityDomain:
+    Type: String
+    Default: anaithum.com
+    Description: Verified SES domain used for IAM send permission.
+
+  SesConfigurationSet:
+    Type: String
+    Default: my-first-configuration-set
+    Description: SES configuration set used by the account/identity. Leave empty if none.
+
+  ScheduleExpression:
+    Type: String
+    Default: 'cron(0 10,12,14 ? * MON-FRI *)'
+    Description: EventBridge schedule in Asia/Kolkata (10:00, 12:00, 14:00, Mon-Fri).
+
+  ScheduleTimezone:
+    Type: String
+    Default: Asia/Kolkata
+    Description: IANA time zone for the schedule.
+
+Conditions:
+  HasSesConfigurationSet: !Not [!Equals [!Ref SesConfigurationSet, '']]
+
+Resources:
+  PaperTradingLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/tradingops-paper-${AWS::StackName}'
+      RetentionInDays: 14
+
+  PaperStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'tradingops-paper-${AWS::StackName}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  PaperTradingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'tradingops-paper-${AWS::StackName}'
+      CodeUri: .build/lambda
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      Timeout: 120
+      MemorySize: 512
+      Environment:
+        Variables:
+          PAPER_TABLE: !Ref PaperStateTable
+          PAPER_CAPITAL: !Ref PaperCapital
+          SIGNAL_MAP: !Ref SignalMap
+          RISK_PER_TRADE_PCT: !Ref RiskPerTradePct
+          POSITION_PCT_OF_CAPITAL: !Ref PositionPctOfCapital
+          MAX_POSITION_PCT_OF_CAPITAL: !Ref MaxPositionPctOfCapital
+          MAX_OPEN_POSITIONS: !Ref MaxOpenPositions
+          DAILY_LOSS_LIMIT_PCT: !Ref DailyLossLimitPct
+          MAX_TOTAL_LOSS_PCT: !Ref MaxTotalLossPct
+          SLIPPAGE_BPS: !Ref SlippageBps
+          ADJUST_BPS: !Ref AdjustBps
+          MAX_ADJUSTMENTS: !Ref MaxAdjustments
+          ORDER_TIMEOUT_RUNS: !Ref OrderTimeoutRuns
+          ATR_MULTIPLIER: !Ref AtrMultiplier
+          LOOKBACK_DAYS: !Ref LookbackDays
+          REAL_TRADING_ENABLED: !Ref RealTradingEnabled
+          SAMCO_API_KEY: !Ref SamcoApiKey
+          SAMCO_API_SECRET: !Ref SamcoApiSecret
+          ALERT_EMAIL: !Ref AlertEmail
+          SES_FROM_EMAIL: !Ref SesFromEmail
+          SES_REGION: !Ref SesRegion
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+              Resource: !GetAtt PaperStateTable.Arn
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:identity/${SesIdentityDomain}'
+                - !If
+                  - HasSesConfigurationSet
+                  - !Sub 'arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:configuration-set/${SesConfigurationSet}'
+                  - !Ref 'AWS::NoValue'
+      LoggingConfig:
+        LogGroup: !Ref PaperTradingLogGroup
+        LogFormat: Text
+
+  PaperSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokePaperTradingFunction
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt PaperTradingFunction.Arn
+
+  PaperSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub 'tradingops-paper-${AWS::StackName}-schedule'
+      Description: Paper-trading runs at 10:00, 12:00 and 14:00 IST, Monday-Friday.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: !Ref ScheduleTimezone
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      State: ENABLED
+      Target:
+        Arn: !GetAtt PaperTradingFunction.Arn
+        RoleArn: !GetAtt PaperSchedulerRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 3600
+
+Outputs:
+  FunctionName:
+    Description: Paper-trading Lambda function name.
+    Value: !Ref PaperTradingFunction
+
+  StateTableName:
+    Description: DynamoDB table for simulated orders, positions and P&L.
+    Value: !Ref PaperStateTable
+
+  ScheduleArn:
+    Description: EventBridge Scheduler ARN for the paper-trading runs.
+    Value: !GetAtt PaperSchedule.Arn
+
+  LogGroupName:
+    Description: CloudWatch log group for the paper-trading Lambda.
+    Value: !Ref PaperTradingLogGroup

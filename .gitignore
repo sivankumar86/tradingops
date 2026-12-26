@@ -6,3 +6,5 @@ indicators.egg-info/
 .venv
 cloudformation/.build/
 cloudformation/packaged.yaml
+algo/.build/
+algo/packaged.yaml
