@@ -54,6 +54,21 @@ class DynamoState:
     def delete_position(self, symbol):
         self.table.delete_item(Key={"pk": "POSITION", "sk": symbol})
 
+    def get_option_positions(self):
+        return {item["position_id"]: item for item in self._query("OPTION_POSITION")}
+
+    def save_option_position(self, position):
+        item = dict(position)
+        item.update({
+            "pk": "OPTION_POSITION",
+            "sk": position["position_id"],
+            "position_id": position["position_id"],
+        })
+        self.table.put_item(Item=_to_dynamo(item))
+
+    def delete_option_position(self, position_id):
+        self.table.delete_item(Key={"pk": "OPTION_POSITION", "sk": position_id})
+
     def get_orders(self):
         return {item["order_id"]: item for item in self._query("ORDER")}
 

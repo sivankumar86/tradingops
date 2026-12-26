@@ -6,15 +6,28 @@ This is a **paper-trading only** application. It uses Samco market data and simu
 
 The strategy reuses `indicators/technical.py` unchanged on **daily candles**:
 
-- Entry: `rsi_adx_buy` or `candle_buy` on the latest completed daily candle.
-- Exit: `rsi_adx_sell` on the completed daily candle, or the ATR trailing-stop risk rule.
-- Signals are evaluated once per day at the **10:00 IST** run. The 12:00 and 14:00 runs only update P&L.
-- Universe: `NIFTYBEES` and `BANKBEES` for simulated execution; signals are computed on the same `NIFTY 50` and `NIFTY BANK` index candles as the alert email. US tickers remain in the alert email only and are never paper-traded.
+- Entry: `rsi_adx_buy` or `candle_buy` on the completed daily candle, only when live index spot is above the latest completed daily close (bullish). Bearish/live-below-close conditions exit long ETF positions; no short selling.
+- Exit: `rsi_adx_sell`, a bearish live-spot cross, the ATR trailing stop, or the configurable profit target.
+- Entries and exits are evaluated at all three runs: 10:00, 12:00 and 14:00 IST. The daily candle is completed before the session, while fills and stops use current quotes.
 - The schedule stays at 10:00, 12:00 and 14:00 IST, Monday–Friday.
 
 This is an educational simulation, not a validated or profitable strategy.
 
-## Position and risk rules
+## Options paper module
+
+A separate paper-only NIFTY iron-condor simulation is included:
+
+- Entry trigger: the same `iron_condor` alert shown by the alert email (neutral range-midpoint condition).
+- Expiry: nearest available expiry with at least 22 DTE.
+- Strikes: short call/put about 2% OTM, with protective wings one to three strike steps further out; illiquid legs are skipped.
+- Defined risk: maximum loss is capped at 10% of the ₹50,000 exercise allocation per condor; trades that exceed the cap are skipped.
+- Profit target: 25% of the credit received.
+- Recovery rule: below 21 DTE, a losing position is closed at the first profitable quote.
+- Hard exit: at or below 5 DTE, close regardless of P&L.
+- Live index spot versus the prior daily close is recorded as bullish/bearish context.
+- Option positions and per-strategy realized P&L are stored in DynamoDB.
+
+This module never calls Samco order endpoints. It is a simulation of a defined-risk options structure, not a validated strategy.
 
 - Exercise allocation: **₹50,000** (5% of ₹10,00,000).
 - Default position size: **5% of the exercise allocation = ₹2,500** per symbol.

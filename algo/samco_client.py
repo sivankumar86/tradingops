@@ -79,3 +79,25 @@ class SamcoClient:
             "toDate": to_date,
         })
         return data.get("indexCandleData", [])
+
+    def get_index_quote(self, index_name):
+        data = self._get("/quote/indexQuote", {"indexName": index_name})
+        details = data.get("indexDetails") or []
+        return details[0] if details else {}
+
+    def get_option_chain(self, search_symbol, expiry_date=None, exchange="NFO"):
+        params = {
+            "searchSymbolName": search_symbol,
+            "exchange": exchange,
+        }
+        if expiry_date:
+            params["expiryDate"] = expiry_date
+        data = self._get("/option/optionChain", params)
+        return data.get("optionChainDetails", [])
+
+    def search_scrip(self, search_symbol, exchange="NFO"):
+        data = self._get("/eqDervSearch/search", {
+            "searchSymbolName": search_symbol,
+            "exchange": exchange,
+        })
+        return data.get("searchResults", [])

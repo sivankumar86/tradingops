@@ -35,11 +35,14 @@ def main():
     state = DynamoState(args.table, region_name=args.region)
     account = state.get_account() or {}
     positions = state.get_positions()
+    option_positions = state.get_option_positions()
     trades = state.get_recent_trades(50)
 
     realized = float(account.get("realized_pnl", 0))
     cash = float(account.get("cash", 0))
     day_start = float(account.get("day_start_equity", 0))
+    options_reserved = float(account.get("options_reserved", 0))
+    options_liability = float(account.get("options_liability", 0))
 
     quotes = {}
     if positions and not args.no_quotes:
@@ -57,13 +60,15 @@ def main():
 
     unrealized = 0.0
     market_value = 0.0
-    print("Open positions")
-    print("--------------")
+    unrealized_by_strategy = {}
+    print("Open ETF positions")
+    print("------------------")
     if not positions:
         print("None")
     for symbol, position in positions.items():
         quantity = int(position["quantity"])
         average = float(position["avg_price"])
+        strategy = position.get("strategy", "unknown")
         price = _bid(quotes[symbol]) if symbol in quotes else None
         if price is None:
             pnl_text = "n/a (no quote)"
@@ -71,16 +76,35 @@ def main():
             pnl = (price - average) * quantity
             unrealized += pnl
             market_value += price * quantity
+            unrealized_by_strategy[strategy] = unrealized_by_strategy.get(strategy, 0) + pnl
             pnl_text = _money(pnl)
-        print("{}: qty={} avg={} current={} unrealized={}".format(
+        print("{} [{}]: qty={} avg={} current={} unrealized={}".format(
             symbol,
+            strategy,
             quantity,
             _money(average),
             _money(price) if price is not None else "n/a",
             pnl_text,
         ))
 
-    equity = cash + market_value
+    print("\nOpen option positions")
+    print("---------------------")
+    if not option_positions:
+        print("None")
+    for position_id, position in option_positions.items():
+        pnl = float(position.get("unrealized_pnl", 0))
+        unrealized += pnl
+        strategy = position.get("strategy", "unknown")
+        unrealized_by_strategy[strategy] = unrealized_by_strategy.get(strategy, 0) + pnl
+        print("{} [{}] expiry={} credit={} unrealized={}".format(
+            position.get("underlying", position_id),
+            strategy,
+            position.get("expiry", ""),
+            _money(float(position.get("entry_credit_total", 0))),
+            _money(pnl),
+        ))
+
+    equity = cash + market_value + options_reserved - options_liability
     print("\nAccount summary")
     print("---------------")
     print("Realized P&L:   {}".format(_money(realized)))
@@ -91,6 +115,17 @@ def main():
     if day_start:
         print("Day P&L:        {}".format(_money(equity - day_start)))
 
+    strategy_pnl = account.get("strategy_realized_pnl", {})
+    if strategy_pnl or unrealized_by_strategy:
+        print("\nStrategy P&L")
+        print("------------")
+        for strategy in sorted(set(strategy_pnl) | set(unrealized_by_strategy)):
+            print("{}: realized={} unrealized={}".format(
+                strategy,
+                _money(float(strategy_pnl.get(strategy, 0))),
+                _money(unrealized_by_strategy.get(strategy, 0)),
+            ))
+
     print("\nRecent closed trades")
     print("--------------------")
     if not trades:
@@ -98,9 +133,10 @@ def main():
     for trade in trades:
         pnl = float(trade.get("profit_or_loss", trade.get("pnl", 0)))
         result = trade.get("result") or ("PROFIT" if pnl >= 0 else "LOSS")
-        print("{} {} qty={} entry={} exit={} {} {}".format(
+        print("{} {} [{}] qty={} entry={} exit={} {} {}".format(
             trade.get("timestamp", ""),
             trade.get("symbol", ""),
+            trade.get("strategy", "unknown"),
             trade.get("quantity", ""),
             _money(float(trade.get("entry_price", 0))),
             _money(float(trade.get("exit_price", 0))),

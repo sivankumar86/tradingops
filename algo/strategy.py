@@ -31,17 +31,35 @@ def prepare_frame(candles):
     return extract_technical(df)
 
 
-def latest_signal(df, symbol=""):
+def latest_signal(df, symbol="", live_price=None, use_previous_close_filter=True):
     row = df.iloc[-1]
+    signal_close = float(row["close"])
+    if live_price is None:
+        previous_close = float(df.iloc[-2]["close"]) if len(df) > 1 else signal_close
+        current_price = signal_close
+    else:
+        previous_close = signal_close
+        current_price = float(live_price)
+    bullish = current_price > previous_close
+    bearish = current_price < previous_close
     alert = analysis(df, symbol)
+    entry = bool(alert and alert["recommend"] == "buy")
+    exit_signal = bool(alert and alert["recommend"] == "sell")
+    if use_previous_close_filter:
+        entry = entry and bullish
+        exit_signal = exit_signal or bearish
     return {
         "date": row["date"],
-        "close": float(row["close"]),
+        "close": signal_close,
+        "live_price": current_price,
+        "previous_close": previous_close,
+        "bullish": bullish,
+        "bearish": bearish,
         "atr": float(row["atr"]),
         "rsi": float(row["rsi"]),
         "adx": float(row["adx"]),
-        "entry": bool(alert and alert["recommend"] == "buy"),
-        "exit": bool(alert and alert["recommend"] == "sell"),
+        "entry": entry,
+        "exit": exit_signal,
         "alert": alert,
     }
 

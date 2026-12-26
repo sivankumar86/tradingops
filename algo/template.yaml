@@ -80,6 +80,69 @@ Parameters:
     Default: '1.5'
     Description: ATR multiple used for simulated stops.
 
+  TakeProfitPct:
+    Type: String
+    Default: '45.0'
+    Description: Simulated profit target for daily_indicator trades (percent of entry value).
+
+  OptionsEnabled:
+    Type: String
+    Default: 'true'
+    AllowedValues:
+      - 'true'
+      - 'false'
+    Description: Enable the paper-only NIFTY iron-condor module.
+
+  OptionMinEntryDte:
+    Type: String
+    Default: '22'
+    Description: Minimum days to expiry when opening a paper condor.
+
+  OptionLossRecoveryDte:
+    Type: String
+    Default: '21'
+    Description: Below this DTE, a losing condor is closed at the first profitable quote.
+
+  OptionHardExitDte:
+    Type: String
+    Default: '5'
+    Description: Close paper condors at or below this DTE regardless of P&L.
+
+  OptionShortStrikePct:
+    Type: String
+    Default: '2.0'
+    Description: Target distance of short strikes from spot, in percent.
+
+  OptionWingWidthStrikes:
+    Type: String
+    Default: '1'
+    Description: Number of strike steps for the long protective wings.
+
+  OptionProfitTargetPct:
+    Type: String
+    Default: '25.0'
+    Description: Profit target as a percentage of the credit received.
+
+  OptionMaxPositionPct:
+    Type: String
+    Default: '10.0'
+    Description: Maximum defined risk per condor as a percentage of the exercise allocation.
+
+  OptionMaxLegSpreadPct:
+    Type: String
+    Default: '20.0'
+    Description: Maximum bid/ask spread allowed per option leg.
+
+  OptionSlippageBps:
+    Type: String
+    Default: '5'
+    Description: Simulated option-leg slippage in basis points.
+
+  OptionLotSize:
+    Type: String
+    Default: '0'
+    Description: Option lot size override; 0 discovers it from Samco.
+
   LookbackDays:
     Type: String
     Default: '180'
@@ -160,7 +223,7 @@ Resources:
       CodeUri: .build/lambda
       Handler: lambda_handler.handler
       Runtime: python3.12
-      Timeout: 120
+      Timeout: 300
       MemorySize: 512
       Environment:
         Variables:
@@ -178,7 +241,19 @@ Resources:
           MAX_ADJUSTMENTS: !Ref MaxAdjustments
           ORDER_TIMEOUT_RUNS: !Ref OrderTimeoutRuns
           ATR_MULTIPLIER: !Ref AtrMultiplier
+          TAKE_PROFIT_PCT: !Ref TakeProfitPct
           LOOKBACK_DAYS: !Ref LookbackDays
+          OPTIONS_ENABLED: !Ref OptionsEnabled
+          OPTION_MIN_ENTRY_DTE: !Ref OptionMinEntryDte
+          OPTION_LOSS_RECOVERY_DTE: !Ref OptionLossRecoveryDte
+          OPTION_HARD_EXIT_DTE: !Ref OptionHardExitDte
+          OPTION_SHORT_STRIKE_PCT: !Ref OptionShortStrikePct
+          OPTION_WING_WIDTH_STRIKES: !Ref OptionWingWidthStrikes
+          OPTION_PROFIT_TARGET_PCT: !Ref OptionProfitTargetPct
+          OPTION_MAX_POSITION_PCT: !Ref OptionMaxPositionPct
+          OPTION_MAX_LEG_SPREAD_PCT: !Ref OptionMaxLegSpreadPct
+          OPTION_SLIPPAGE_BPS: !Ref OptionSlippageBps
+          OPTION_LOT_SIZE: !Ref OptionLotSize
           REAL_TRADING_ENABLED: !Ref RealTradingEnabled
           SAMCO_API_KEY: !Ref SamcoApiKey
           SAMCO_API_SECRET: !Ref SamcoApiSecret

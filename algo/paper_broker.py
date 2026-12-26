@@ -45,7 +45,10 @@ class PaperConfig:
     max_adjustments: int = 3
     order_timeout_runs: int = 3
     atr_multiplier: float = 1.5
+    take_profit_pct: float = 45.0
     lookback_days: int = 180
+    strategy_name: str = "daily_indicator"
+    use_previous_close_filter: bool = True
     signal_map: dict = field(default_factory=lambda: {
         "NIFTY 50": "NIFTYBEES",
         "NIFTY BANK": "BANKBEES",
@@ -74,6 +77,8 @@ class PaperBroker:
 
     def _equity(self, account, positions, quotes):
         equity = float(account["cash"])
+        equity += float(account.get("options_reserved", 0))
+        equity -= float(account.get("options_liability", 0))
         for symbol, position in positions.items():
             quote = quotes.get(symbol)
             price = _bid(quote) if quote else float(position["avg_price"])
@@ -98,6 +103,7 @@ class PaperBroker:
         account["cash"] = float(account["cash"]) - quantity * price
         position = {
             "symbol": order["symbol"],
+            "strategy": order.get("strategy", self.config.strategy_name),
             "quantity": quantity,
             "avg_price": price,
             "entry_time": datetime.now(timezone.utc).isoformat(),
@@ -125,10 +131,15 @@ class PaperBroker:
         account["realized_pnl"] = float(account.get("realized_pnl", 0)) + pnl
         account["last_trade_pnl"] = pnl
         account["last_trade_result"] = "PROFIT" if pnl >= 0 else "LOSS"
+        strategy = position.get("strategy", self.config.strategy_name)
+        strategy_pnl = account.get("strategy_realized_pnl", {})
+        strategy_pnl[strategy] = float(strategy_pnl.get(strategy, 0)) + pnl
+        account["strategy_realized_pnl"] = strategy_pnl
         now = datetime.now(timezone.utc).isoformat()
         self.state.add_trade({
             "timestamp": now,
             "symbol": symbol,
+            "strategy": position.get("strategy", self.config.strategy_name),
             "quantity": quantity,
             "entry_price": float(position["avg_price"]),
             "exit_price": price,
@@ -270,6 +281,14 @@ class PaperBroker:
                     highest - stop_distance,
                 )
 
+                if self.config.take_profit_pct > 0:
+                    target_price = float(position["avg_price"]) * (
+                        1 + self.config.take_profit_pct / 100.0
+                    )
+                    if bid >= target_price:
+                        self._close_position(symbol, position, bid * (1 - slippage),
+                                             "profit_target", account, positions, events)
+                        continue
                 if bid <= float(position["stop_price"]):
                     self._close_position(symbol, position, bid * (1 - slippage),
                                          "stop", account, positions, events)
@@ -325,6 +344,7 @@ class PaperBroker:
                     order = {
                         "order_id": uuid.uuid4().hex,
                         "symbol": symbol,
+                        "strategy": self.config.strategy_name,
                         "side": "BUY",
                         "quantity": quantity,
                         "limit_price": limit_price,
