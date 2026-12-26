@@ -5,20 +5,12 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from strategy import position_size
+from quote_utils import bid_from_quote, ask_from_quote, safe_float
 
 
-def _bid(quote):
-    bids = quote.get("bestBids") or []
-    if bids:
-        return float(bids[0]["price"])
-    return float(quote.get("lastTradedPrice") or 0)
-
-
-def _ask(quote):
-    asks = quote.get("bestAsks") or []
-    if asks:
-        return float(asks[0]["price"])
-    return float(quote.get("lastTradedPrice") or 0)
+# Use shared utilities
+_bid = bid_from_quote
+_ask = ask_from_quote
 
 
 def _tick(quote):
@@ -76,20 +68,30 @@ class PaperBroker:
         return account
 
     def _equity(self, account, positions, quotes):
-        equity = float(account["cash"])
-        equity += float(account.get("options_reserved", 0))
-        equity -= float(account.get("options_liability", 0))
+        equity = safe_float(account.get("cash"), min_val=0.0)
+        equity += safe_float(account.get("options_reserved", 0), min_val=0.0)
+        equity -= safe_float(account.get("options_liability", 0), min_val=0.0)
         for symbol, position in positions.items():
             quote = quotes.get(symbol)
-            price = _bid(quote) if quote else float(position["avg_price"])
-            equity += int(position["quantity"]) * price
+            price = _bid(quote) if quote else safe_float(position.get("avg_price"), min_val=0.0)
+            if price > 0:
+                equity += int(position.get("quantity", 0)) * price
         return equity
 
     def _fill_buy(self, order, price, account, positions, events):
-        price = float(price)
+        price = safe_float(price, min_val=0.001)
+        if price <= 0:
+            self.state.delete_order(order["order_id"])
+            events.append({
+                "type": "order_cancelled",
+                "symbol": order["symbol"],
+                "reason": "invalid_price",
+            })
+            return False
+
         quantity = min(
-            int(order["quantity"]),
-            int(math.floor(float(account["cash"]) / price)),
+            int(order.get("quantity", 0)),
+            int(math.floor(safe_float(account.get("cash"), min_val=0.0) / price)),
         )
         if quantity < 1:
             self.state.delete_order(order["order_id"])
@@ -100,7 +102,7 @@ class PaperBroker:
             })
             return False
 
-        account["cash"] = float(account["cash"]) - quantity * price
+        account["cash"] = safe_float(account.get("cash"), min_val=0.0) - quantity * price
         position = {
             "symbol": order["symbol"],
             "strategy": order.get("strategy", self.config.strategy_name),
@@ -124,11 +126,14 @@ class PaperBroker:
         return True
 
     def _close_position(self, symbol, position, price, reason, account, positions, events):
-        price = float(price)
-        quantity = int(position["quantity"])
-        account["cash"] = float(account["cash"]) + quantity * price
-        pnl = (price - float(position["avg_price"])) * quantity
-        account["realized_pnl"] = float(account.get("realized_pnl", 0)) + pnl
+        price = safe_float(price, min_val=0.001)
+        quantity = int(position.get("quantity", 0))
+        if quantity < 1 or price <= 0:
+            return
+        account["cash"] = safe_float(account.get("cash"), min_val=0.0) + quantity * price
+        entry_price = safe_float(position.get("avg_price"), min_val=0.001)
+        pnl = (price - entry_price) * quantity
+        account["realized_pnl"] = safe_float(account.get("realized_pnl", 0)) + pnl
         account["last_trade_pnl"] = pnl
         account["last_trade_result"] = "PROFIT" if pnl >= 0 else "LOSS"
         strategy = position.get("strategy", self.config.strategy_name)
@@ -249,6 +254,7 @@ class PaperBroker:
         orders = self.state.get_orders()
         events = []
         slippage = self.config.slippage_bps / 10000.0
+        closed_this_run = set()
 
         equity_before = self._equity(account, positions, quotes)
         today = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
@@ -262,6 +268,8 @@ class PaperBroker:
                 self._process_order(order, account, positions, quotes, events)
 
             for symbol, position in list(positions.items()):
+                if symbol in closed_this_run:
+                    continue
                 quote = quotes.get(symbol)
                 if not quote:
                     continue
@@ -276,10 +284,8 @@ class PaperBroker:
                 if atr > 0:
                     stop_distance = max(stop_distance, atr * self.config.atr_multiplier)
                 position["stop_distance"] = stop_distance
-                position["stop_price"] = max(
-                    float(position.get("stop_price", 0)),
-                    highest - stop_distance,
-                )
+                # Trailing stop: recalculate, don't use max() which prevents tightening
+                position["stop_price"] = highest - stop_distance
 
                 if self.config.take_profit_pct > 0:
                     target_price = float(position["avg_price"]) * (
@@ -288,14 +294,17 @@ class PaperBroker:
                     if bid >= target_price:
                         self._close_position(symbol, position, bid * (1 - slippage),
                                              "profit_target", account, positions, events)
+                        closed_this_run.add(symbol)
                         continue
                 if bid <= float(position["stop_price"]):
                     self._close_position(symbol, position, bid * (1 - slippage),
                                          "stop", account, positions, events)
+                    closed_this_run.add(symbol)
                     continue
                 if signal.get("exit"):
                     self._close_position(symbol, position, bid * (1 - slippage),
                                          "signal", account, positions, events)
+                    closed_this_run.add(symbol)
                     continue
                 self.state.save_position(symbol, position)
 

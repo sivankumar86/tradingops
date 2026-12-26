@@ -8,6 +8,21 @@ from signals import analysis
 from technical import extract_technical
 
 
+def _safe_float(value, default=0.0, min_val=None, max_val=None):
+    """Safely convert to float with optional bounds checking."""
+    try:
+        f = float(value)
+        if not math.isfinite(f):
+            return default
+        if min_val is not None and f < min_val:
+            return default
+        if max_val is not None and f > max_val:
+            return default
+        return f
+    except (ValueError, TypeError):
+        return default
+
+
 def prepare_frame(candles):
     """Convert Samco daily candles to an indicator-ready frame."""
     df = pd.DataFrame(candles)
@@ -33,13 +48,13 @@ def prepare_frame(candles):
 
 def latest_signal(df, symbol="", live_price=None, use_previous_close_filter=True):
     row = df.iloc[-1]
-    signal_close = float(row["close"])
+    signal_close = _safe_float(row["close"], min_val=0.001)
     if live_price is None:
-        previous_close = float(df.iloc[-2]["close"]) if len(df) > 1 else signal_close
+        previous_close = _safe_float(df.iloc[-2]["close"], min_val=0.001) if len(df) > 1 else signal_close
         current_price = signal_close
     else:
         previous_close = signal_close
-        current_price = float(live_price)
+        current_price = _safe_float(live_price, min_val=0.001)
     bullish = current_price > previous_close
     bearish = current_price < previous_close
     alert = analysis(df, symbol)
@@ -55,9 +70,9 @@ def latest_signal(df, symbol="", live_price=None, use_previous_close_filter=True
         "previous_close": previous_close,
         "bullish": bullish,
         "bearish": bearish,
-        "atr": float(row["atr"]),
-        "rsi": float(row["rsi"]),
-        "adx": float(row["adx"]),
+        "atr": _safe_float(row["atr"], min_val=0.0),
+        "rsi": _safe_float(row["rsi"], min_val=0.0, max_val=100.0),
+        "adx": _safe_float(row["adx"], min_val=0.0),
         "entry": entry,
         "exit": exit_signal,
         "alert": alert,
@@ -67,10 +82,17 @@ def latest_signal(df, symbol="", live_price=None, use_previous_close_filter=True
 def position_size(equity, price, atr, risk_per_trade_pct, max_position_value,
                   atr_multiplier=1.5):
     """Educational sizing: risk budget / ATR stop, capped by position value."""
+    price = _safe_float(price, min_val=0.001)
+    equity = _safe_float(equity, min_val=0.001)
+    atr = _safe_float(atr, min_val=0.0)
+
     if price <= 0 or equity <= 0:
         return 0, 0.0
-    if not math.isfinite(atr) or atr <= 0:
+
+    # Fallback ATR if zero or missing
+    if atr <= 0:
         atr = price * 0.005
+
     stop_distance = max(atr * atr_multiplier, price * 0.002)
     risk_budget = equity * risk_per_trade_pct / 100.0
     quantity = math.floor(risk_budget / stop_distance)

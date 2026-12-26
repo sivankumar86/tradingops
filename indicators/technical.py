@@ -67,4 +67,16 @@ def extract_technical(df) -> pd:
     indicator_atr = AverageTrueRange(high=df["high"], low=df["low"], close=df["close"], window=14)
     df["atr"] = indicator_atr.average_true_range()
     df["atr_pct"] = df["atr"] / df["close"]
+
+    # Extreme correction signals for options strategies
+    df["rsi_extreme_oversold"] = df["rsi"] < 25.0  # Oversold: potential for naked put
+    df["rsi_extreme_overbought"] = df["rsi"] > 75.0  # Overbought: potential for naked call
+    df["high_volatility"] = df["atr_pct"] > df["atr_pct"].rolling(window=20).mean() * 1.5
+
+    # Range detection for iron condor
+    df["range_high"] = df["close"].rolling(window=20).max()
+    df["range_low"] = df["close"].rolling(window=20).min()
+    df["range_mid"] = (df["range_high"] + df["range_low"]) / 2.0
+    df["close_to_range_mid"] = abs(df["close"] - df["range_mid"]) < (df["range_high"] - df["range_low"]) * 0.1
+    df["in_consolidation"] = (df["high"] - df["low"]) < df["atr"] * 1.5
     return df

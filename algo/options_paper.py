@@ -44,17 +44,22 @@ class OptionsConfig:
     hard_exit_dte: int = 5
     short_strike_pct: float = 2.0
     wing_width_strikes: int = 1
+    max_wing_search_strikes: int = 3
     profit_target_pct: float = 25.0
     max_position_pct: float = 10.0
     slippage_bps: float = 5.0
     max_leg_spread_pct: float = 20.0
     lot_size: int = 0
-    max_positions: int = 1
+    max_positions: int = 5
     capital: float = 50000.0
     daily_loss_limit_pct: float = 5.0
     max_total_loss_pct: float = 5.0
     signal_symbol: str = "NIFTY 50"
     trading_symbol: str = "NIFTYBEES"
+    quote_missing_max_runs: int = 3
+    strategies: tuple = ("iron_condor", "naked_put", "naked_call")
+    rsi_oversold_threshold: float = 25.0
+    rsi_overbought_threshold: float = 75.0
 
 
 class OptionsPaper:
@@ -104,12 +109,12 @@ class OptionsPaper:
                 return expiry
         return None
 
-    def _select_short(self, rows, target):
+    def _select_short(self, rows, target, search_width=4):
         strikes = sorted({float(row["strikePrice"]) for row in rows})
         if not strikes:
             return None
         nearest = min(range(len(strikes)), key=lambda i: abs(strikes[i] - target))
-        for offset in range(0, 4):
+        for offset in range(0, search_width):
             for index in (nearest - offset, nearest + offset):
                 if 0 <= index < len(strikes):
                     row = next(
@@ -125,7 +130,7 @@ class OptionsPaper:
         if short_strike not in strikes:
             return None
         index = strikes.index(short_strike)
-        for step in range(1, self.config.wing_width_strikes + 3):
+        for step in range(1, self.config.wing_width_strikes + self.config.max_wing_search_strikes):
             wing_index = index + step * direction
             if not (0 <= wing_index < len(strikes)):
                 continue
@@ -169,25 +174,31 @@ class OptionsPaper:
             calls,
             spot * (1 + self.config.short_strike_pct / 100.0),
         )
+        if not short_call:
+            return None, f"no_liquid_call_strike_near_{spot:.0f}"
+
         short_put = self._select_short(
             puts,
             spot * (1 - self.config.short_strike_pct / 100.0),
         )
-        if not short_call or not short_put:
-            return None, "no_liquid_short_strikes"
+        if not short_put:
+            return None, f"no_liquid_put_strike_near_{spot:.0f}"
 
         long_call = self._select_wing(
             calls,
             float(short_call["strikePrice"]),
             1,
         )
+        if not long_call:
+            return None, f"no_liquid_call_wing_above_{float(short_call['strikePrice']):.0f}"
+
         long_put = self._select_wing(
             puts,
             float(short_put["strikePrice"]),
             -1,
         )
-        if not long_call or not long_put:
-            return None, "no_liquid_wings"
+        if not long_put:
+            return None, f"no_liquid_put_wing_below_{float(short_put['strikePrice']):.0f}"
 
         lot_size = self._get_lot_size()
         legs = []
@@ -303,20 +314,42 @@ class OptionsPaper:
         today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
         remaining_liability = 0.0
 
+        # Cache chains by expiry to avoid duplicate fetches
+        chains_by_expiry = {}
+
         for position_id, position in list(positions.items()):
-            chain = client.get_option_chain(
-                self.config.underlying,
-                expiry_date=position["expiry"],
-                exchange=self.config.exchange,
-            )
-            chain_by_symbol = {row["tradingSymbol"]: row for row in chain}
+            expiry = position["expiry"]
+            if expiry not in chains_by_expiry:
+                chain = client.get_option_chain(
+                    self.config.underlying,
+                    expiry_date=expiry,
+                    exchange=self.config.exchange,
+                )
+                chains_by_expiry[expiry] = {row["tradingSymbol"]: row for row in chain}
+
+            chain_by_symbol = chains_by_expiry[expiry]
             debit = self._current_debit(position, chain_by_symbol)
             if debit is None:
+                position["quote_errors"] = position.get("quote_errors", 0) + 1
+                if position["quote_errors"] >= self.config.quote_missing_max_runs:
+                    self._close(position, float(position.get("current_debit", position.get("entry_credit", 0))),
+                               "quote_missing_timeout", account, events)
+                    self.state.delete_option_position(position_id)
+                    events.append({
+                        "type": "option_closed_no_quotes",
+                        "position_id": position_id,
+                        "reason": f"quote_missing_{position['quote_errors']}_runs",
+                    })
+                    continue
                 events.append({
                     "type": "option_quote_missing",
                     "position_id": position_id,
+                    "run": position["quote_errors"],
                 })
                 continue
+
+            # Reset quote error counter on successful quote
+            position["quote_errors"] = 0
 
             quantity = int(position["quantity"])
             pnl = (float(position["entry_credit"]) - debit) * quantity

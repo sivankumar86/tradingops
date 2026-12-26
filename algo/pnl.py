@@ -7,13 +7,10 @@ import sys
 
 from samco_client import SamcoClient
 from state import DynamoState
+from quote_utils import bid_from_quote, safe_float
 
 
-def _bid(quote):
-    bids = quote.get("bestBids") or []
-    if bids:
-        return float(bids[0]["price"])
-    return float(quote.get("lastTradedPrice") or 0)
+_bid = bid_from_quote
 
 
 def _money(value):
@@ -38,11 +35,11 @@ def main():
     option_positions = state.get_option_positions()
     trades = state.get_recent_trades(50)
 
-    realized = float(account.get("realized_pnl", 0))
-    cash = float(account.get("cash", 0))
-    day_start = float(account.get("day_start_equity", 0))
-    options_reserved = float(account.get("options_reserved", 0))
-    options_liability = float(account.get("options_liability", 0))
+    realized = safe_float(account.get("realized_pnl", 0))
+    cash = safe_float(account.get("cash", 0))
+    day_start = safe_float(account.get("day_start_equity", 0))
+    options_reserved = safe_float(account.get("options_reserved", 0))
+    options_liability = safe_float(account.get("options_liability", 0))
 
     quotes = {}
     if positions and not args.no_quotes:
@@ -66,11 +63,11 @@ def main():
     if not positions:
         print("None")
     for symbol, position in positions.items():
-        quantity = int(position["quantity"])
-        average = float(position["avg_price"])
+        quantity = int(position.get("quantity", 0))
+        average = safe_float(position.get("avg_price"), min_val=0.001)
         strategy = position.get("strategy", "unknown")
         price = _bid(quotes[symbol]) if symbol in quotes else None
-        if price is None:
+        if price is None or price <= 0:
             pnl_text = "n/a (no quote)"
         else:
             pnl = (price - average) * quantity
@@ -92,7 +89,7 @@ def main():
     if not option_positions:
         print("None")
     for position_id, position in option_positions.items():
-        pnl = float(position.get("unrealized_pnl", 0))
+        pnl = safe_float(position.get("unrealized_pnl", 0))
         unrealized += pnl
         strategy = position.get("strategy", "unknown")
         unrealized_by_strategy[strategy] = unrealized_by_strategy.get(strategy, 0) + pnl
@@ -100,7 +97,7 @@ def main():
             position.get("underlying", position_id),
             strategy,
             position.get("expiry", ""),
-            _money(float(position.get("entry_credit_total", 0))),
+            _money(safe_float(position.get("entry_credit_total", 0))),
             _money(pnl),
         ))
 
@@ -122,7 +119,7 @@ def main():
         for strategy in sorted(set(strategy_pnl) | set(unrealized_by_strategy)):
             print("{}: realized={} unrealized={}".format(
                 strategy,
-                _money(float(strategy_pnl.get(strategy, 0))),
+                _money(safe_float(strategy_pnl.get(strategy, 0))),
                 _money(unrealized_by_strategy.get(strategy, 0)),
             ))
 
@@ -131,15 +128,15 @@ def main():
     if not trades:
         print("None")
     for trade in trades:
-        pnl = float(trade.get("profit_or_loss", trade.get("pnl", 0)))
+        pnl = safe_float(trade.get("profit_or_loss", trade.get("pnl", 0)))
         result = trade.get("result") or ("PROFIT" if pnl >= 0 else "LOSS")
         print("{} {} [{}] qty={} entry={} exit={} {} {}".format(
             trade.get("timestamp", ""),
             trade.get("symbol", ""),
             trade.get("strategy", "unknown"),
             trade.get("quantity", ""),
-            _money(float(trade.get("entry_price", 0))),
-            _money(float(trade.get("exit_price", 0))),
+            _money(safe_float(trade.get("entry_price", 0))),
+            _money(safe_float(trade.get("exit_price", 0))),
             result,
             _money(pnl),
         ))

@@ -12,17 +12,57 @@ def analysis(df, symbol):
     rsi_sell = ldf["rsi_adx_sell"].item()
     c_buy = ldf["candle_buy"].item()
     iron = ldf["iron_condor"].item()
+    rsi_val = ldf["rsi"].item()
+    close_to_mid = ldf["close_to_range_mid"].item()
+    consolidation = ldf["in_consolidation"].item()
 
     day = ldf["date"].item()
-    if rsi_buy or c_buy:
-        return {"symbol": symbol, "day": day, "comments": "rsi : " + str(rsi_buy) + "c_buy : " + str(c_buy), "recommend": "buy"}
+
+    # Extreme correction strategies have highest priority
+    if rsi_val < 25.0 and ldf["rsi_extreme_oversold"].item():
+        return {
+            "symbol": symbol,
+            "day": day,
+            "comments": f"Extreme oversold RSI {rsi_val:.1f} - naked put opportunity",
+            "recommend": "naked_put"
+        }
+    elif rsi_val > 75.0 and ldf["rsi_extreme_overbought"].item():
+        return {
+            "symbol": symbol,
+            "day": day,
+            "comments": f"Extreme overbought RSI {rsi_val:.1f} - naked call opportunity",
+            "recommend": "naked_call"
+        }
+    # Iron condor when neutral and in range
+    elif close_to_mid and consolidation:
+        range_min = ldf["range_low"].item()
+        range_max = ldf["range_high"].item()
+        return {
+            "symbol": symbol,
+            "day": day,
+            "comments": f"Consolidation near range mid {ldf['range_mid'].item():.0f} (range {range_min:.0f}-{range_max:.0f})",
+            "recommend": "iron_condor"
+        }
+    # Traditional entry/exit signals
+    elif rsi_buy or c_buy:
+        return {
+            "symbol": symbol,
+            "day": day,
+            "comments": f"rsi_adx_buy: {rsi_buy} | candle_buy: {c_buy}",
+            "recommend": "buy"
+        }
     elif rsi_sell:
-        return {"symbol": symbol, "day": day, "comments": "rsi : " + str(rsi_sell), "recommend": "sell"}
+        return {"symbol": symbol, "day": day, "comments": f"rsi_adx_sell: {rsi_sell}", "recommend": "sell"}
     elif iron:
-        max = ldf["max_40"].item()
-        min = ldf["min_40"].item()
-        open = ldf["open"].item()
-        return {"symbol": symbol, "day": day, "comments": "iron_condor : min {} max {} open {}".format(min, max, open), "recommend": "iron condor"}
+        max_val = ldf["max_40"].item()
+        min_val = ldf["min_40"].item()
+        open_val = ldf["open"].item()
+        return {
+            "symbol": symbol,
+            "day": day,
+            "comments": f"iron_condor_pattern: min {min_val:.0f} max {max_val:.0f} open {open_val:.0f}",
+            "recommend": "iron_condor"
+        }
     return None
 
 
