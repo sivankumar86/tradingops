@@ -117,6 +117,13 @@ def _validate_options_config(config):
         errors.append("RSI_OVERSOLD_THRESHOLD must be < 50")
     if config.rsi_overbought_threshold <= 50:
         errors.append("RSI_OVERBOUGHT_THRESHOLD must be > 50")
+    # Naked strategy risk validation
+    if not (5 <= config.naked_max_loss_pct <= 50):
+        errors.append("NAKED_MAX_LOSS_PCT must be 5-50% (stop loss threshold)")
+    if not (25 <= config.naked_profit_target_pct <= 100):
+        errors.append("NAKED_PROFIT_TARGET_PCT must be 25-100%")
+    if config.naked_hard_exit_dte < 1 or config.naked_hard_exit_dte > config.hard_exit_dte:
+        errors.append("NAKED_HARD_EXIT_DTE must be 1+ and <= HARD_EXIT_DTE")
     if errors:
         raise ValueError("Invalid options config: " + "; ".join(errors))
 
@@ -145,6 +152,10 @@ def _options_config_from_env():
         strategies=strategies,
         rsi_oversold_threshold=float(os.environ.get("RSI_OVERSOLD_THRESHOLD", "25.0")),
         rsi_overbought_threshold=float(os.environ.get("RSI_OVERBOUGHT_THRESHOLD", "75.0")),
+        # Naked strategy risk management
+        naked_max_loss_pct=float(os.environ.get("NAKED_MAX_LOSS_PCT", "20.0")),
+        naked_profit_target_pct=float(os.environ.get("NAKED_PROFIT_TARGET_PCT", "50.0")),
+        naked_hard_exit_dte=int(os.environ.get("NAKED_HARD_EXIT_DTE", "3")),
     )
     _validate_options_config(config)
     return config

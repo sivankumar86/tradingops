@@ -60,6 +60,10 @@ class OptionsConfig:
     strategies: tuple = ("iron_condor", "naked_put", "naked_call")
     rsi_oversold_threshold: float = 25.0
     rsi_overbought_threshold: float = 75.0
+    # Risk management for naked strategies
+    naked_max_loss_pct: float = 20.0  # Exit if position loses 20%
+    naked_profit_target_pct: float = 50.0  # Exit if position gains 50%
+    naked_hard_exit_dte: int = 3  # Force close at 3 DTE (tighter than condor)
 
 
 class OptionsPaper:
@@ -357,16 +361,46 @@ class OptionsPaper:
             position["unrealized_pnl"] = pnl
             dte = (datetime.strptime(position["expiry"], "%Y-%m-%d").date() - today).days
 
-            if dte < self.config.loss_recovery_dte and pnl < 0:
-                position["recovery_mode"] = True
-
+            # Risk management: check for stop loss (critical for naked strategies)
+            strategy = position.get("strategy", "iron_condor")
             reason = None
-            if dte <= self.config.hard_exit_dte:
-                reason = "dte_5"
-            elif position.get("recovery_mode") and pnl >= 0:
-                reason = "recovery_green"
-            elif pnl >= float(position["entry_credit_total"]) * self.config.profit_target_pct / 100.0:
-                reason = "profit_target"
+
+            if strategy in ("naked_put", "naked_call"):
+                # Naked strategies have tighter stop losses
+                entry_credit_total = float(position.get("entry_credit_total", 0))
+                loss_pct = -pnl / entry_credit_total * 100.0 if entry_credit_total > 0 else 0
+
+                # Hard exit at 3 DTE for naked strategies (tighter than condor's 5)
+                if dte <= self.config.naked_hard_exit_dte:
+                    reason = f"naked_hard_exit_dte_{self.config.naked_hard_exit_dte}"
+                # Stop loss: exit on X% loss (default 20%)
+                elif loss_pct >= self.config.naked_max_loss_pct:
+                    reason = f"naked_stop_loss_{loss_pct:.1f}pct"
+                    events.append({
+                        "type": "naked_stop_loss_triggered",
+                        "strategy": strategy,
+                        "loss_pct": round(loss_pct, 2),
+                        "unrealized_pnl": round(pnl, 2),
+                    })
+                # Profit target: exit at X% profit (default 50%)
+                elif pnl >= entry_credit_total * self.config.naked_profit_target_pct / 100.0:
+                    reason = f"naked_profit_target_{self.config.naked_profit_target_pct}pct"
+                # Recovery mode: below 21 DTE, close at first profit
+                elif dte < self.config.loss_recovery_dte and pnl < 0:
+                    position["recovery_mode"] = True
+                    if pnl >= 0:
+                        reason = "naked_recovery_green"
+            else:
+                # Iron condor (original logic)
+                if dte < self.config.loss_recovery_dte and pnl < 0:
+                    position["recovery_mode"] = True
+
+                if dte <= self.config.hard_exit_dte:
+                    reason = "dte_5"
+                elif position.get("recovery_mode") and pnl >= 0:
+                    reason = "recovery_green"
+                elif pnl >= float(position["entry_credit_total"]) * self.config.profit_target_pct / 100.0:
+                    reason = "profit_target"
 
             if reason:
                 self._close(position, debit, reason, account, events)

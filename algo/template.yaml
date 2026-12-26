@@ -180,6 +180,21 @@ Parameters:
     Default: '5'
     Description: Maximum concurrent option positions (mixed strategies).
 
+  NakedMaxLossPct:
+    Type: String
+    Default: '20.0'
+    Description: Stop loss for naked put/call strategies (exit on X% loss). CRITICAL for risk management.
+
+  NakedProfitTargetPct:
+    Type: String
+    Default: '50.0'
+    Description: Profit target for naked put/call strategies (exit on X% profit).
+
+  NakedHardExitDte:
+    Type: String
+    Default: '3'
+    Description: Force close naked put/call at or below this DTE (tighter than condor's 5 DTE).
+
   AlertEmail:
     Type: String
     Default: ''
@@ -284,6 +299,9 @@ Resources:
           OPTION_MAX_POSITIONS: !Ref OptionMaxPositions
           RSI_OVERSOLD_THRESHOLD: !Ref RsiOversoldThreshold
           RSI_OVERBOUGHT_THRESHOLD: !Ref RsiOverboughtThreshold
+          NAKED_MAX_LOSS_PCT: !Ref NakedMaxLossPct
+          NAKED_PROFIT_TARGET_PCT: !Ref NakedProfitTargetPct
+          NAKED_HARD_EXIT_DTE: !Ref NakedHardExitDte
           REAL_TRADING_ENABLED: !Ref RealTradingEnabled
           SAMCO_API_KEY: !Ref SamcoApiKey
           SAMCO_API_SECRET: !Ref SamcoApiSecret
