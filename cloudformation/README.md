@@ -133,6 +133,8 @@ No DNS setting can guarantee Gmail inbox placement. Mark the first message as **
 - ADX alerts fire when ADX moves at least `ADX_CHANGE_1D` in one daily bar or `ADX_CHANGE_3D` over three bars. They include +DI/-DI to show direction; ADX itself only measures trend strength.
 - Event alerts use a 14-day lookahead for earnings and FOMC decisions only. Earnings (AlphaVantage) flag `NO NEW TRADE` for 14 days; FOMC decisions flag `NO NEW TRADE` for the final day by default. Weekly/monthly macro releases (jobless claims, payrolls, CPI, GDP) are intentionally excluded. Event dates can change, so verify before acting.
 - The AlphaVantage free key allows 25 requests/day. The script paces requests and stops retrying after the daily quota is exhausted; US errors are logged without failing the Samco/email portion.
+- `indicators/backtest.py` is a manual research tool. It is not copied into the Lambda package and never runs on the schedule. Run it only when you want to re-evaluate the rules; `backtest_results.md` is the saved report.
+- At 18:00 Sydney the Indian market is still open, so the current NIFTY daily candle may be incomplete.
 - To remove the resources:
 
 ```bash

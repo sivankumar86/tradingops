@@ -21,6 +21,8 @@ def _alert(symbol, event_date, description, days_until, blackout_days):
         "symbol": symbol,
         "day": event_date.isoformat(),
         "comments": "{} in {} day(s)".format(description, days_until),
+        "entry": action,
+        "exit": "Review open positions",
         "recommend": action,
     }
 

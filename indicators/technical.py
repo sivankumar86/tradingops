@@ -53,4 +53,15 @@ def extract_technical(df) -> pd:
     df["candle_buy"] = df.apply(
         lambda row: True if 45 > row["rsi"] > row["rsi_y"] and abs(row["width"]) > (0.001 * row["open"]) and row[
             "tail"] > (2 * abs(row["width"])) else False, axis=1)
+    df["trend_pullback_buy"] = (
+        df["rsi_adx_buy"]
+        & (df["close"] > df["sma_50"])
+        & (df["adx_pos"] > df["adx_neg"])
+    )
+    df["trend_pullback_exit"] = (
+        df["rsi_adx_sell"]
+        | (df["close"] < df["sma_50"])
+        | (df["adx_neg"] > df["adx_pos"])
+    )
+    df["bb_reversion_exit"] = (df["close"] >= df["bb_bbm"]) | df["bb_sell"]
     return df
