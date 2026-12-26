@@ -155,6 +155,31 @@ Parameters:
       - 'false'
     Description: Safety interlock. This build is paper-only and cannot enable real orders.
 
+  OptionStrategies:
+    Type: String
+    Default: 'iron_condor,naked_put,naked_call'
+    Description: Comma-separated option strategies to enable (iron_condor, naked_put, naked_call).
+
+  RsiOversoldThreshold:
+    Type: String
+    Default: '25.0'
+    Description: RSI threshold for naked put entry (extremes = potential bounce).
+
+  RsiOverboughtThreshold:
+    Type: String
+    Default: '75.0'
+    Description: RSI threshold for naked call entry (extremes = potential pullback).
+
+  OptionMaxWingSearchStrikes:
+    Type: String
+    Default: '3'
+    Description: Additional strike search width beyond configured wing width for liquidity.
+
+  OptionMaxPositions:
+    Type: String
+    Default: '5'
+    Description: Maximum concurrent option positions (mixed strategies).
+
   AlertEmail:
     Type: String
     Default: ''
@@ -254,6 +279,11 @@ Resources:
           OPTION_MAX_LEG_SPREAD_PCT: !Ref OptionMaxLegSpreadPct
           OPTION_SLIPPAGE_BPS: !Ref OptionSlippageBps
           OPTION_LOT_SIZE: !Ref OptionLotSize
+          OPTION_STRATEGIES: !Ref OptionStrategies
+          OPTION_MAX_WING_SEARCH_STRIKES: !Ref OptionMaxWingSearchStrikes
+          OPTION_MAX_POSITIONS: !Ref OptionMaxPositions
+          RSI_OVERSOLD_THRESHOLD: !Ref RsiOversoldThreshold
+          RSI_OVERBOUGHT_THRESHOLD: !Ref RsiOverboughtThreshold
           REAL_TRADING_ENABLED: !Ref RealTradingEnabled
           SAMCO_API_KEY: !Ref SamcoApiKey
           SAMCO_API_SECRET: !Ref SamcoApiSecret

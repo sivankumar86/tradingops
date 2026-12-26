@@ -41,6 +41,9 @@ read -rp "SES verified identity domain [anaithum.com]: " SES_IDENTITY_DOMAIN; SE
 read -rp "SES configuration set [my-first-configuration-set]: " SES_CONFIGURATION_SET; SES_CONFIGURATION_SET="${SES_CONFIGURATION_SET:-my-first-configuration-set}"
 read -rp "Paper capital INR [50000]: " PAPER_CAPITAL; PAPER_CAPITAL="${PAPER_CAPITAL:-50000}"
 read -rp "Signal map [NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES]: " SIGNAL_MAP; SIGNAL_MAP="${SIGNAL_MAP:-NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES}"
+read -rp "Option strategies [iron_condor,naked_put,naked_call]: " OPTION_STRATEGIES; OPTION_STRATEGIES="${OPTION_STRATEGIES:-iron_condor,naked_put,naked_call}"
+read -rp "RSI oversold threshold [25.0]: " RSI_OVERSOLD_THRESHOLD; RSI_OVERSOLD_THRESHOLD="${RSI_OVERSOLD_THRESHOLD:-25.0}"
+read -rp "RSI overbought threshold [75.0]: " RSI_OVERBOUGHT_THRESHOLD; RSI_OVERBOUGHT_THRESHOLD="${RSI_OVERBOUGHT_THRESHOLD:-75.0}"
 
 if ! aws s3api head-bucket --bucket "$ARTIFACT_BUCKET" --region "$REGION" 2>/dev/null; then
   echo "Creating artifact bucket $ARTIFACT_BUCKET ..."
@@ -63,6 +66,7 @@ uv pip install \
 cp "$ROOT_DIR/indicators/technical.py" \
    "$ROOT_DIR/indicators/signals.py" \
    "$BUILD_DIR/"
+# Copy all algo .py files including new utilities and strategies
 cp "$SCRIPT_DIR"/*.py "$BUILD_DIR/"
 
 echo "Packaging CloudFormation template ..."
@@ -83,6 +87,9 @@ OVERRIDES=(
   "SesConfigurationSet=$SES_CONFIGURATION_SET"
   "PaperCapital=$PAPER_CAPITAL"
   "SignalMap=$SIGNAL_MAP"
+  "OptionStrategies=$OPTION_STRATEGIES"
+  "RsiOversoldThreshold=$RSI_OVERSOLD_THRESHOLD"
+  "RsiOverboughtThreshold=$RSI_OVERBOUGHT_THRESHOLD"
 )
 
 echo "Deploying paper-trading stack ..."
