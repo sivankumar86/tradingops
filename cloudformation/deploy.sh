@@ -67,6 +67,7 @@ cp "$ROOT_DIR/indicators/main.py" \
    "$ROOT_DIR/indicators/technical.py" \
    "$ROOT_DIR/indicators/alphavantage_usa.py" \
    "$ROOT_DIR/indicators/samco_ops.py" \
+   "$ROOT_DIR/indicators/events.py" \
    "$BUILD_DIR/"
 cp "$SCRIPT_DIR/lambda_handler.py" "$BUILD_DIR/"
 

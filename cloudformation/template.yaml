@@ -51,6 +51,31 @@ Parameters:
     Default: '2024-10-11'
     Description: Earliest date (yyyy-MM-dd) requested from Samco index history.
 
+  AdxChange1d:
+    Type: String
+    Default: '2.0'
+    Description: Absolute ADX point change in one daily bar that triggers an alert.
+
+  AdxChange3d:
+    Type: String
+    Default: '5.0'
+    Description: Absolute ADX point change over three daily bars that triggers an alert.
+
+  EventLookaheadDays:
+    Type: String
+    Default: '14'
+    Description: Days ahead to show earnings and macro events.
+
+  EarningsBlackoutDays:
+    Type: String
+    Default: '14'
+    Description: Days before earnings to flag NO NEW TRADE.
+
+  MacroBlackoutDays:
+    Type: String
+    Default: '1'
+    Description: Days before macro events to flag NO NEW TRADE.
+
   ScheduleExpression:
     Type: String
     Default: 'cron(0 18 * * ? *)'
@@ -89,6 +114,11 @@ Resources:
           SES_FROM_EMAIL: !Ref SesFromEmail
           SES_TO_EMAIL: !Ref SesToEmail
           SAMCO_FROM_DATE: !Ref SamcoFromDate
+          ADX_CHANGE_1D: !Ref AdxChange1d
+          ADX_CHANGE_3D: !Ref AdxChange3d
+          EVENT_LOOKAHEAD_DAYS: !Ref EventLookaheadDays
+          EARNINGS_BLACKOUT_DAYS: !Ref EarningsBlackoutDays
+          MACRO_BLACKOUT_DAYS: !Ref MacroBlackoutDays
       Policies:
         - AWSLambdaBasicExecutionRole
         - Version: '2012-10-17'

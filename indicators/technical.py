@@ -35,6 +35,10 @@ def extract_technical(df) -> pd:
     df["rsi_y"] = df["rsi"].shift(1)
     indicator_adx = ADXIndicator(close=df["close"], high=df["high"], low=df["low"], window=15)
     df["adx"] = indicator_adx.adx()
+    df["adx_pos"] = indicator_adx.adx_pos()
+    df["adx_neg"] = indicator_adx.adx_neg()
+    df["adx_change"] = df["adx"].diff()
+    df["adx_change_3"] = df["adx"].diff(3)
     df["iron_condor"] = df.apply(
         lambda row: True if (0.01 * row["open"]) > abs(((row["max_40"] + row["min_40"])/2) - row["close"]) else False,
         axis=1)
