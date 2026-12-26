@@ -23,14 +23,14 @@ def analysis(df, symbol):
 
     day = ldf["date"].item()
     if rsi_buy or c_buy:
-        return {"symbol": symbol, "day": day, "comments": "rsi : " + str(rsi_buy) + "c_buy : " + str(c_buy), "entry": "Next open (backtest rule)", "exit": "rsi_adx_sell or 20 bars", "recommend": "buy"}
+        return {"symbol": symbol, "day": day, "comments": "rsi : " + str(rsi_buy) + "c_buy : " + str(c_buy), "recommend": "buy"}
     elif rsi_sell:
-        return {"symbol": symbol, "day": day, "comments": "rsi : " + str(rsi_sell), "entry": "Next open (backtest rule)", "exit": "rsi_adx_buy or 20 bars", "recommend": "sell"}
+        return {"symbol": symbol, "day": day, "comments": "rsi : " + str(rsi_sell), "recommend": "sell"}
     elif iron:
         max = ldf["max_40"].item()
         min = ldf["min_40"].item()
         open = ldf["open"].item()
-        return {"symbol": symbol, "day": day, "comments": "iron_condor : min {} max {} open {}".format(min, max, open), "entry": "Not validated without options data", "exit": "Define risk before entry", "recommend": "iron condor"}
+        return {"symbol": symbol, "day": day, "comments": "iron_condor : min {} max {} open {}".format(min, max, open), "recommend": "iron condor"}
     return None
 
 
@@ -65,8 +65,6 @@ def adx_alert(df, symbol):
         "day": ldf["date"].item(),
         "comments": "ADX {:.1f}; 1d {:+.1f}; 3d {:+.1f}; +DI {:.1f}; -DI {:.1f} ({} bias)".format(
             adx, change, change_3, adx_pos, adx_neg, di_bias),
-        "entry": "Alert only",
-        "exit": "Alert only",
         "recommend": "ADX {} fast".format(direction),
     }
 
