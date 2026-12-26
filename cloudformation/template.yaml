@@ -1,0 +1,157 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Daily trading analysis (US + Samco) emailed via SES. Runs at 6 PM Sydney time.
+
+Parameters:
+  SamcoApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 1
+    Description: Samco OAuth app API key (from the Samco dashboard/email).
+
+  SamcoApiSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 1
+    Description: Samco OAuth app API secret (shown once when the app is created).
+
+  AlphaVantageApiKey:
+    Type: String
+    NoEcho: true
+    Default: REDACTED_ALPHAVANTAGE_KEY
+    Description: AlphaVantage API key used for US market data.
+
+  SesRegion:
+    Type: String
+    Default: ap-southeast-2
+    Description: AWS region where the SES identity is verified.
+
+  SesFromEmail:
+    Type: String
+    Default: tradingops@anaithum.com
+    Description: Sender address. The domain must be verified in SES.
+
+  SesToEmail:
+    Type: String
+    Default: redacted@example.com
+    Description: Recipient address(es), comma-separated.
+
+  SesIdentityDomain:
+    Type: String
+    Default: anaithum.com
+    Description: Verified SES domain identity used for IAM send permission.
+
+  SesConfigurationSet:
+    Type: String
+    Default: my-first-configuration-set
+    Description: SES configuration set used by the account/identity. Leave empty if none.
+
+  SamcoFromDate:
+    Type: String
+    Default: '2024-10-11'
+    Description: Earliest date (yyyy-MM-dd) requested from Samco index history.
+
+  ScheduleExpression:
+    Type: String
+    Default: 'cron(0 18 * * ? *)'
+    Description: EventBridge Scheduler expression. Default is 18:00 every day.
+
+  ScheduleTimezone:
+    Type: String
+    Default: Australia/Sydney
+    Description: IANA time zone for the schedule (handles AEST/AEDT automatically).
+
+Conditions:
+  HasSesConfigurationSet: !Not [!Equals [!Ref SesConfigurationSet, '']]
+
+Resources:
+  TradingOpsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/tradingops-${AWS::StackName}'
+      RetentionInDays: 14
+
+  TradingOpsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'tradingops-${AWS::StackName}'
+      CodeUri: .build/lambda
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      Timeout: 300
+      MemorySize: 512
+      Environment:
+        Variables:
+          SAMCO_API_KEY: !Ref SamcoApiKey
+          SAMCO_API_SECRET: !Ref SamcoApiSecret
+          ALPHAVANTAGE_API_KEY: !Ref AlphaVantageApiKey
+          SES_REGION: !Ref SesRegion
+          SES_FROM_EMAIL: !Ref SesFromEmail
+          SES_TO_EMAIL: !Ref SesToEmail
+          SAMCO_FROM_DATE: !Ref SamcoFromDate
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:identity/${SesIdentityDomain}'
+                - !If
+                  - HasSesConfigurationSet
+                  - !Sub 'arn:${AWS::Partition}:ses:${SesRegion}:${AWS::AccountId}:configuration-set/${SesConfigurationSet}'
+                  - !Ref 'AWS::NoValue'
+      LoggingConfig:
+        LogGroup: !Ref TradingOpsLogGroup
+        LogFormat: Text
+
+  SchedulerExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeTradingOpsFunction
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt TradingOpsFunction.Arn
+
+  DailySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub 'tradingops-${AWS::StackName}-daily'
+      Description: Run the trading analysis every day at 18:00 Sydney time.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: !Ref ScheduleTimezone
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      State: ENABLED
+      Target:
+        Arn: !GetAtt TradingOpsFunction.Arn
+        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 3
+          MaximumEventAgeInSeconds: 3600
+
+Outputs:
+  FunctionName:
+    Description: Lambda function name.
+    Value: !Ref TradingOpsFunction
+
+  ScheduleArn:
+    Description: EventBridge Scheduler schedule ARN.
+    Value: !GetAtt DailySchedule.Arn
+
+  LogGroupName:
+    Description: CloudWatch log group for the Lambda function.
+    Value: !Ref TradingOpsLogGroup

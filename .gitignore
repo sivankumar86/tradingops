@@ -4,3 +4,5 @@ dist/
 build/
 indicators.egg-info/
 .venv
+cloudformation/.build/
+cloudformation/packaged.yaml
