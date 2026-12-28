@@ -121,3 +121,4 @@ if __name__ == "__main__":
 # CI with comprehensive IAM - Tue Dec 29 04:14:49 AEDT 2026
 # CI with final IAM policy - Tue Dec 29 04:16:11 AEDT 2026
 # Both indicators and algo final test
+# Email test - should send to sivankumar86@gmail.com - Tue Dec 29 04:19:52 AEDT 2026
