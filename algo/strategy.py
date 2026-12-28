@@ -97,8 +97,4 @@ def position_size(equity, price, atr, risk_per_trade_pct, max_position_value,
     risk_budget = equity * risk_per_trade_pct / 100.0
     quantity = math.floor(risk_budget / stop_distance)
     quantity = min(quantity, math.floor(max_position_value / price))
-    return max(quantity, 0), stop_distance# CI/CD test - Tue Dec 29 04:03:21 AEDT 2026
-# CI test - Tue Dec 29 04:13:06 AEDT 2026
-# Both indicators and algo test
-# Algo CI test - Tue Dec 29 04:18:10 AEDT 2026
-# Both indicators and algo final test
+    return max(quantity, 0), stop_distance

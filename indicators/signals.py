@@ -8,13 +8,13 @@ SAMCO_SYMBOLS = ["NIFTY BANK", "NIFTY 50"]
 
 def analysis(df, symbol):
     ldf = df.tail(1)
-    rsi_buy = ldf["rsi_adx_buy"].item()
-    rsi_sell = ldf["rsi_adx_sell"].item()
-    c_buy = ldf["candle_buy"].item()
-    iron = ldf["iron_condor"].item()
-    rsi_val = ldf["rsi"].item()
-    close_to_mid = ldf["close_to_range_mid"].item()
-    consolidation = ldf["in_consolidation"].item()
+    rsi_buy = bool(ldf["rsi_adx_buy"].item())
+    rsi_sell = bool(ldf["rsi_adx_sell"].item())
+    c_buy = bool(ldf["candle_buy"].item())
+    iron = bool(ldf["iron_condor"].item())
+    rsi_val = float(ldf["rsi"].item())
+    close_to_mid = bool(ldf["close_to_range_mid"].item())
+    consolidation = bool(ldf["in_consolidation"].item())
 
     day = ldf["date"].item()
 
