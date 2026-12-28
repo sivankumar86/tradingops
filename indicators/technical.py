@@ -38,8 +38,8 @@ def extract_technical(df) -> pd:
     df["rsi_y"] = df["rsi"].shift(1)
     df["is_red_day"] = df["close"] < df["open"]
     df["is_green_day"] = df["close"] > df["open"]
-    df["prev_is_red"] = df["is_red_day"].shift(1)
-    df["prev_is_green"] = df["is_green_day"].shift(1)
+    df["prev_is_red"] = df["is_red_day"].shift(1).fillna(False).astype(bool)
+    df["prev_is_green"] = df["is_green_day"].shift(1).fillna(False).astype(bool)
     df["first_red_after_green"] = df["is_red_day"] & ~df["prev_is_red"]
     df["first_green_after_red"] = df["is_green_day"] & ~df["prev_is_green"]
     indicator_adx = ADXIndicator(close=df["close"], high=df["high"], low=df["low"], window=15)
