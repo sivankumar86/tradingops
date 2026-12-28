@@ -20,14 +20,17 @@ def analysis(df, symbol):
     day = ldf["date"].item()
 
     # Extreme correction strategies have highest priority
-    if rsi_val < 25.0 and ldf["rsi_extreme_oversold"].item():
+    rsi_oversold = bool(ldf["rsi_extreme_oversold"].item()) if "rsi_extreme_oversold" in ldf.columns and pd.notna(ldf["rsi_extreme_oversold"].item()) else False
+    rsi_overbought = bool(ldf["rsi_extreme_overbought"].item()) if "rsi_extreme_overbought" in ldf.columns and pd.notna(ldf["rsi_extreme_overbought"].item()) else False
+
+    if rsi_val < 25.0 and rsi_oversold:
         return {
             "symbol": symbol,
             "day": day,
             "comments": f"Extreme oversold RSI {rsi_val:.1f} - naked put opportunity",
             "recommend": "naked_put"
         }
-    elif rsi_val > 75.0 and ldf["rsi_extreme_overbought"].item():
+    elif rsi_val > 75.0 and rsi_overbought:
         return {
             "symbol": symbol,
             "day": day,
