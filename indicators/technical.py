@@ -8,6 +8,8 @@ def extract_technical(df) -> pd:
     df["close"] = pd.to_numeric(df["close"])
     df["high"] = pd.to_numeric(df["high"])
     df["low"] = pd.to_numeric(df["low"])
+    if "vix" in df.columns:
+        df["vix"] = pd.to_numeric(df["vix"])
     indicator_bb = BollingerBands(close=df["close"], window=20, window_dev=2)
     # Add Bollinger Bands features
     df['bb_bbm'] = indicator_bb.bollinger_mavg()
@@ -20,6 +22,7 @@ def extract_technical(df) -> pd:
     # Add Bollinger Band low indicator
     df['bb_bbli'] = indicator_bb.bollinger_lband_indicator()
     df['bb_bbla'] = df['bb_bbli'].rolling(window=3).max()
+    df['sma_20'] = df['close'].rolling(window=20).mean()
     df['sma_50'] = df['close'].rolling(window=50).mean()
     df['max_40'] = df['close'].rolling(window=40).max()
     df['min_40'] = df['close'].rolling(window=40).min()
@@ -33,6 +36,12 @@ def extract_technical(df) -> pd:
     df["tail"] = df.apply(lambda row: row["open"] - row["low"] if 0 > row["width"] else row["close"] - row["low"],
                           axis=1)
     df["rsi_y"] = df["rsi"].shift(1)
+    df["is_red_day"] = df["close"] < df["open"]
+    df["is_green_day"] = df["close"] > df["open"]
+    df["prev_is_red"] = df["is_red_day"].shift(1)
+    df["prev_is_green"] = df["is_green_day"].shift(1)
+    df["first_red_after_green"] = df["is_red_day"] & ~df["prev_is_red"]
+    df["first_green_after_red"] = df["is_green_day"] & ~df["prev_is_green"]
     indicator_adx = ADXIndicator(close=df["close"], high=df["high"], low=df["low"], window=15)
     df["adx"] = indicator_adx.adx()
     df["adx_pos"] = indicator_adx.adx_pos()
@@ -79,4 +88,25 @@ def extract_technical(df) -> pd:
     df["range_mid"] = (df["range_high"] + df["range_low"]) / 2.0
     df["close_to_range_mid"] = abs(df["close"] - df["range_mid"]) < (df["range_high"] - df["range_low"]) * 0.1
     df["in_consolidation"] = (df["high"] - df["low"]) < df["atr"] * 1.5
+
+    # Covered call / credit spread alert (Rule 1)
+    # RSI > 65 AND close > 20 MA AND first red day
+    df["covered_call_alert"] = (
+        (df["rsi"] > 65) &
+        (df["close"] > df["sma_20"]) &
+        df["first_red_after_green"]
+    )
+
+    # Cash put / credit put alert (Rule 2)
+    # RSI < 35 AND close is 2% less than 20 MA AND VIX between 20-30 (if available) AND first green day
+    if "vix" in df.columns:
+        vix_check = (df["vix"] >= 20) & (df["vix"] <= 30)
+    else:
+        vix_check = pd.Series([True] * len(df), index=df.index)
+    df["cash_put_alert"] = (
+        (df["rsi"] < 35) &
+        (df["close"] < df["sma_20"] * 0.98) &
+        vix_check &
+        df["first_green_after_red"]
+    )
     return df
