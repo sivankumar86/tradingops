@@ -23,12 +23,13 @@ Add these secrets to your GitHub repository: https://github.com/sivankumar86/tra
 
 | Name | Value | Required |
 |------|-------|----------|
-| `AWS_ROLE_ARN` | `arn:aws:iam::640721114561:role/tradingops-github-actions-role` | ✅ Yes |
 | `SAMCO_API_KEY` | (Your Samco OAuth API key - keep confidential!) | ✅ Yes |
 | `SAMCO_API_SECRET` | (Your Samco OAuth API secret - keep confidential!) | ✅ Yes |
 | `ALPHAVANTAGE_API_KEY` | (Your AlphaVantage key or `demo`) | ✅ Yes |
 | `SES_TO_EMAIL` | Your recipient email | ✅ Yes |
 | `ALERT_EMAIL` | Your alert email (optional, leave blank if not needed) | ⭕ No |
+
+**Note:** `AWS_ROLE_ARN` is hardcoded in the workflow (not a secret) since the role ARN is not sensitive information.
 
 ### Method 2: GitHub CLI
 
@@ -36,7 +37,6 @@ If you have `gh` CLI installed:
 
 ```bash
 # Install gh if needed: https://cli.github.com/
-gh secret set AWS_ROLE_ARN --body "arn:aws:iam::640721114561:role/tradingops-github-actions-role"
 gh secret set SAMCO_API_KEY --body "<your-samco-api-key>"
 gh secret set SAMCO_API_SECRET --body "<your-samco-api-secret>"
 gh secret set ALPHAVANTAGE_API_KEY --body "<your-alphavantage-key>"

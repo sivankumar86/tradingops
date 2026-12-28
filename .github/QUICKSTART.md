@@ -13,24 +13,23 @@
 
 Go to: https://github.com/sivankumar86/tradingops/settings/secrets/actions
 
-Add these 5 secrets:
+Add these 4 secrets:
 
 ```
-1. AWS_ROLE_ARN
-   Value: arn:aws:iam::640721114561:role/tradingops-github-actions-role
-
-2. SAMCO_API_KEY
+1. SAMCO_API_KEY
    Value: <your-samco-api-key>
 
-3. SAMCO_API_SECRET
+2. SAMCO_API_SECRET
    Value: <your-samco-api-secret>
 
-4. ALPHAVANTAGE_API_KEY
+3. ALPHAVANTAGE_API_KEY
    Value: <your-alphavantage-key>
 
-5. SES_TO_EMAIL
+4. SES_TO_EMAIL
    Value: <your-email@example.com>
 ```
+
+(AWS_ROLE_ARN is hardcoded in the workflow since it's not sensitive)
 
 ## ✨ How It Works
 
