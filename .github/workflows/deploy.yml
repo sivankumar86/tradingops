@@ -1,0 +1,178 @@
+name: Deploy CloudFormation Stacks
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'indicators/**'
+      - 'algo/**'
+      - 'cloudformation/**'
+      - 'requirements.txt'
+      - '.github/workflows/deploy.yml'
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ap-southeast-2
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      indicators: ${{ steps.changes.outputs.indicators }}
+      algo: ${{ steps.changes.outputs.algo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed files
+        id: changes
+        run: |
+          if git diff HEAD~1 HEAD --name-only | grep -qE '^indicators/|^requirements.txt'; then
+            echo "indicators=true" >> $GITHUB_OUTPUT
+          else
+            echo "indicators=false" >> $GITHUB_OUTPUT
+          fi
+
+          if git diff HEAD~1 HEAD --name-only | grep -qE '^algo/|^requirements.txt'; then
+            echo "algo=true" >> $GITHUB_OUTPUT
+          else
+            echo "algo=false" >> $GITHUB_OUTPUT
+          fi
+
+  deploy-indicators:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.indicators == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v2
+
+      - name: Deploy indicators stack
+        working-directory: cloudformation
+        env:
+          SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
+          SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          SES_TO_EMAIL: ${{ secrets.SES_TO_EMAIL }}
+          STACK_NAME: tradingops
+          AWS_REGION: ${{ env.AWS_REGION }}
+        run: |
+          cat > deploy_input.txt <<EOF
+          $SAMCO_API_KEY
+          $SAMCO_API_SECRET
+          $ALPHAVANTAGE_API_KEY
+          ap-southeast-2
+          tradingops@anaithum.com
+          $SES_TO_EMAIL
+          anaithum.com
+          EOF
+
+          cat deploy_input.txt | ./deploy.sh
+
+      - name: Invoke Lambda to test
+        run: |
+          FUNCTION_NAME=$(aws cloudformation describe-stacks \
+            --stack-name tradingops \
+            --region ${{ env.AWS_REGION }} \
+            --query 'Stacks[0].Outputs[?OutputKey==`FunctionName`].OutputValue' \
+            --output text)
+
+          aws lambda invoke \
+            --function-name $FUNCTION_NAME \
+            --region ${{ env.AWS_REGION }} \
+            --log-type Tail \
+            /tmp/lambda-response.json
+
+          echo "Lambda execution response:"
+          cat /tmp/lambda-response.json
+
+  deploy-algo:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.algo == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v2
+
+      - name: Deploy algo stack
+        working-directory: algo
+        env:
+          SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
+          SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          SES_REGION: ap-southeast-2
+          SES_FROM_EMAIL: tradingops@anaithum.com
+          SES_IDENTITY_DOMAIN: anaithum.com
+          SES_CONFIGURATION_SET: my-first-configuration-set
+          SIGNAL_MAP: 'NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES'
+          OPTION_STRATEGIES: 'iron_condor,naked_put,naked_call'
+          STACK_NAME: tradingops-paper
+          AWS_REGION: ${{ env.AWS_REGION }}
+        run: |
+          cat > deploy_input.txt <<EOF
+          $SAMCO_API_KEY
+          $SAMCO_API_SECRET
+
+          ap-southeast-2
+          tradingops@anaithum.com
+          anaithum.com
+          my-first-configuration-set
+          50000
+          $SIGNAL_MAP
+          $OPTION_STRATEGIES
+          25.0
+          75.0
+          EOF
+
+          cat deploy_input.txt | ./deploy.sh
+
+      - name: Invoke Lambda to test
+        run: |
+          FUNCTION_NAME=$(aws lambda list-functions \
+            --region ${{ env.AWS_REGION }} \
+            --query "Functions[?contains(FunctionName, 'paper-tradingops')].FunctionName" \
+            --output text | awk '{print $1}')
+
+          if [ -n "$FUNCTION_NAME" ]; then
+            aws lambda invoke \
+              --function-name $FUNCTION_NAME \
+              --region ${{ env.AWS_REGION }} \
+              --log-type Tail \
+              /tmp/lambda-response.json
+
+            echo "Lambda execution response:"
+            cat /tmp/lambda-response.json
+          fi
