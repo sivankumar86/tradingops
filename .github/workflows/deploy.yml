@@ -72,20 +72,16 @@ jobs:
           SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
           SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
-          SES_TO_EMAIL: lakhshi@anaithum.com
-          SES_FROM_EMAIL: tradingops@anaithum.com
-          SES_REGION: ap-southeast-2
-          SES_IDENTITY_DOMAIN: anaithum.com
-          STACK_NAME: tradingops
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |
+          # Deployment parameters - hardcoded defaults
           cat > deploy_input.txt <<EOF
           $SAMCO_API_KEY
           $SAMCO_API_SECRET
           $ALPHAVANTAGE_API_KEY
           ap-southeast-2
           tradingops@anaithum.com
-          $SES_TO_EMAIL
+          lakhshi@anaithum.com
           anaithum.com
           EOF
 
@@ -136,15 +132,9 @@ jobs:
           SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
           SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL || '' }}
-          SES_REGION: ap-southeast-2
-          SES_FROM_EMAIL: tradingops@anaithum.com
-          SES_IDENTITY_DOMAIN: anaithum.com
-          SES_CONFIGURATION_SET: my-first-configuration-set
-          SIGNAL_MAP: 'NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES'
-          OPTION_STRATEGIES: 'iron_condor,naked_put,naked_call'
-          STACK_NAME: tradingops-paper
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |
+          # Deployment parameters - hardcoded defaults
           cat > deploy_input.txt <<EOF
           $SAMCO_API_KEY
           $SAMCO_API_SECRET
@@ -154,8 +144,8 @@ jobs:
           anaithum.com
           my-first-configuration-set
           50000
-          $SIGNAL_MAP
-          $OPTION_STRATEGIES
+          NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES
+          iron_condor,naked_put,naked_call
           25.0
           75.0
           EOF
