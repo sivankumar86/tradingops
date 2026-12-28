@@ -66,6 +66,29 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v2
 
+      - name: Build Lambda package
+        working-directory: cloudformation
+        run: |
+          set -euo pipefail
+
+          BUILD_DIR=.build/lambda
+          rm -rf "$BUILD_DIR"
+          mkdir -p "$BUILD_DIR"
+
+          echo "Installing Python dependencies for x86_64-manylinux..."
+          uv pip install \
+            --python 3.12 \
+            --python-platform x86_64-manylinux_2_28 \
+            --target "$BUILD_DIR" \
+            -r ../requirements.txt
+
+          echo "Copying latest indicator files..."
+          cp ../indicators/{main,technical,alphavantage_usa,samco_ops,events,signals}.py "$BUILD_DIR/"
+          cp lambda_handler.py "$BUILD_DIR/"
+
+          echo "Build complete - files ready for deployment"
+          ls -lh "$BUILD_DIR"/main.py "$BUILD_DIR"/technical.py "$BUILD_DIR"/signals.py
+
       - name: Deploy indicators stack
         working-directory: cloudformation
         env:
@@ -74,18 +97,33 @@ jobs:
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |
-          # Deployment parameters - hardcoded defaults
-          cat > deploy_input.txt <<EOF
-          $SAMCO_API_KEY
-          $SAMCO_API_SECRET
-          $ALPHAVANTAGE_API_KEY
-          ap-southeast-2
-          tradingops@anaithum.com
-          $RECIPIENT_EMAIL
-          anaithum.com
-          EOF
+          set -euo pipefail
 
-          cat deploy_input.txt | ./deploy.sh
+          # Get account info
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          ARTIFACT_BUCKET="tradingops-cfn-artifacts-${ACCOUNT_ID}-${AWS_REGION}"
+
+          echo "Packaging CloudFormation template..."
+          aws cloudformation package \
+            --template-file template.yaml \
+            --s3-bucket "$ARTIFACT_BUCKET" \
+            --s3-prefix "tradingops/artifacts" \
+            --output-template-file packaged.yaml \
+            --region "$AWS_REGION"
+
+          echo "Deploying CloudFormation stack..."
+          aws cloudformation deploy \
+            --template-file packaged.yaml \
+            --stack-name tradingops \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+            --region "$AWS_REGION" \
+            --parameter-overrides \
+              SamcoApiKey="$SAMCO_API_KEY" \
+              SamcoApiSecret="$SAMCO_API_SECRET" \
+              AlphaVantageApiKey="$ALPHAVANTAGE_API_KEY" \
+              SesToEmail="$RECIPIENT_EMAIL"
+
+          echo "CloudFormation deployment complete"
 
       - name: Invoke Lambda to test
         run: |
@@ -95,6 +133,7 @@ jobs:
             --query 'Stacks[0].Outputs[?OutputKey==`FunctionName`].OutputValue' \
             --output text)
 
+          echo "Testing Lambda function: $FUNCTION_NAME"
           aws lambda invoke \
             --function-name $FUNCTION_NAME \
             --region ${{ env.AWS_REGION }} \
@@ -125,6 +164,29 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v2
 
+      - name: Build Lambda package
+        working-directory: algo
+        run: |
+          set -euo pipefail
+
+          BUILD_DIR=.build/lambda
+          rm -rf "$BUILD_DIR"
+          mkdir -p "$BUILD_DIR"
+
+          echo "Installing Python dependencies for x86_64-manylinux..."
+          uv pip install \
+            --python 3.12 \
+            --python-platform x86_64-manylinux_2_28 \
+            --target "$BUILD_DIR" \
+            -r requirements.txt
+
+          echo "Copying latest algo files..."
+          cp {options_paper,options_strategies,paper_broker,pnl,quote_utils,samco_client,state,strategy,trader}.py "$BUILD_DIR/"
+          cp lambda_handler.py "$BUILD_DIR/"
+
+          echo "Build complete - files ready for deployment"
+          ls -lh "$BUILD_DIR"/trader.py "$BUILD_DIR"/state.py
+
       - name: Deploy algo stack
         working-directory: algo
         env:
@@ -133,24 +195,31 @@ jobs:
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL || '' }}
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |
-          # Deployment parameters - hardcoded defaults
-          cat > deploy_input.txt <<EOF
-          $SAMCO_API_KEY
-          $SAMCO_API_SECRET
+          set -euo pipefail
 
-          ap-southeast-2
-          tradingops@anaithum.com
-          anaithum.com
-          my-first-configuration-set
-          50000
-          NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES
-          iron_condor,naked_put,naked_call
-          25.0
-          75.0
-          $RECIPIENT_EMAIL
-          EOF
+          # Get account info
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          ARTIFACT_BUCKET="tradingops-cfn-artifacts-${ACCOUNT_ID}-${AWS_REGION}"
 
-          cat deploy_input.txt | ./deploy.sh
+          echo "Packaging CloudFormation template..."
+          aws cloudformation package \
+            --template-file template.yaml \
+            --s3-bucket "$ARTIFACT_BUCKET" \
+            --s3-prefix "tradingops/artifacts" \
+            --output-template-file packaged.yaml \
+            --region "$AWS_REGION"
+
+          echo "Deploying CloudFormation stack..."
+          aws cloudformation deploy \
+            --template-file packaged.yaml \
+            --stack-name tradingops-paper \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+            --region "$AWS_REGION" \
+            --parameter-overrides \
+              SamcoApiKey="$SAMCO_API_KEY" \
+              SamcoApiSecret="$SAMCO_API_SECRET"
+
+          echo "CloudFormation deployment complete"
 
       - name: Invoke Lambda to test
         run: |
