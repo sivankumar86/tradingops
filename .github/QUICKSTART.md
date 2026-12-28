@@ -13,7 +13,7 @@
 
 Go to: https://github.com/sivankumar86/tradingops/settings/secrets/actions
 
-Add these 4 secrets:
+Add these 3 required secrets:
 
 ```
 1. SAMCO_API_KEY
@@ -24,12 +24,10 @@ Add these 4 secrets:
 
 3. ALPHAVANTAGE_API_KEY
    Value: <your-alphavantage-key>
-
-4. SES_TO_EMAIL
-   Value: <your-email@example.com>
 ```
 
-(AWS_ROLE_ARN is hardcoded in the workflow since it's not sensitive)
+**Hardcoded in workflow:**
+- AWS role ARN, SES emails, and other non-sensitive config
 
 ## ✨ How It Works
 

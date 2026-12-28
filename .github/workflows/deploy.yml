@@ -72,7 +72,7 @@ jobs:
           SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
           SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
-          SES_TO_EMAIL: ${{ secrets.SES_TO_EMAIL }}
+          SES_TO_EMAIL: lakhshi@anaithum.com
           STACK_NAME: tradingops
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |
