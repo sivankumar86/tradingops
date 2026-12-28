@@ -20,16 +20,16 @@ Add these 5 secrets:
    Value: arn:aws:iam::640721114561:role/tradingops-github-actions-role
 
 2. SAMCO_API_KEY
-   Value: 6def95b95d8975e2d66bfc75db667d7d50af668158338ae34a84b60105079e08
+   Value: <your-samco-api-key>
 
 3. SAMCO_API_SECRET
-   Value: 547dd3201d9f1b4e3894ce0d84fbd1c8395099bb7741349bb9fcf58fada1b997375269a6aa63e42d6ed6927d49624c86181ccccd602287846236cfc9753a22a24af2455e7f500c2b61ba7fa6d2f0b4eb
+   Value: <your-samco-api-secret>
 
 4. ALPHAVANTAGE_API_KEY
-   Value: (your key)
+   Value: <your-alphavantage-key>
 
 5. SES_TO_EMAIL
-   Value: (your email)
+   Value: <your-email@example.com>
 ```
 
 ## ✨ How It Works
