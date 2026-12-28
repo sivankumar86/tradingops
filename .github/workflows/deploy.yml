@@ -17,6 +17,7 @@ permissions:
 
 env:
   AWS_REGION: ap-southeast-2
+  RECIPIENT_EMAIL: ${{ vars.RECIPIENT_EMAIL || 'sivankumar86@gmail.com' }}
 
 jobs:
   detect-changes:
@@ -80,7 +81,7 @@ jobs:
           $ALPHAVANTAGE_API_KEY
           ap-southeast-2
           tradingops@anaithum.com
-          sivankumar86@gmail.com
+          $RECIPIENT_EMAIL
           anaithum.com
           EOF
 
@@ -146,7 +147,7 @@ jobs:
           iron_condor,naked_put,naked_call
           25.0
           75.0
-          sivankumar86@gmail.com
+          $RECIPIENT_EMAIL
           EOF
 
           cat deploy_input.txt | ./deploy.sh
