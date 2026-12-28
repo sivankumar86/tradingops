@@ -21,19 +21,31 @@ Add these secrets to your GitHub repository: https://github.com/sivankumar86/tra
 
 ### Secrets to Add
 
+### GitHub Secrets (Sensitive - Encrypted)
+
 | Name | Value | Required |
 |------|-------|----------|
 | `SAMCO_API_KEY` | (Your Samco OAuth API key - keep confidential!) | ✅ Yes |
 | `SAMCO_API_SECRET` | (Your Samco OAuth API secret - keep confidential!) | ✅ Yes |
 | `ALPHAVANTAGE_API_KEY` | (Your AlphaVantage key or `demo`) | ✅ Yes |
+| `ALERT_EMAIL` | (Optional alert email) | ⭕ No |
 
-**Hardcoded in workflow (not secrets):**
-- `AWS_ROLE_ARN` = `arn:aws:iam::640721114561:role/tradingops-github-actions-role`
-- `SES_TO_EMAIL` = `lakhshi@anaithum.com`
-- `SES_FROM_EMAIL` = `tradingops@anaithum.com`
-- `SES_IDENTITY_DOMAIN` = `anaithum.com`
+### GitHub Variables (Non-Sensitive Configuration)
 
-(These aren't sensitive, so no need to store as secrets)
+Go to: https://github.com/sivankumar86/tradingops/settings/variables/actions
+
+| Name | Value | Required |
+|------|-------|----------|
+| `AWS_ROLE_ARN` | `arn:aws:iam::640721114561:role/tradingops-github-actions-role` | ✅ Yes |
+| `STACK_NAME` | `tradingops` | ✅ Yes |
+| `STACK_NAME_ALGO` | `tradingops-paper` | ✅ Yes |
+| `SES_REGION` | `ap-southeast-2` | ✅ Yes |
+| `SES_FROM_EMAIL` | `tradingops@anaithum.com` | ✅ Yes |
+| `SES_TO_EMAIL` | `lakhshi@anaithum.com` | ✅ Yes |
+| `SES_IDENTITY_DOMAIN` | `anaithum.com` | ✅ Yes |
+| `SES_CONFIGURATION_SET` | `my-first-configuration-set` | ✅ Yes |
+| `SIGNAL_MAP` | `NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES` | ✅ Yes |
+| `OPTION_STRATEGIES` | `iron_condor,naked_put,naked_call` | ✅ Yes |
 
 ### Method 2: GitHub CLI
 

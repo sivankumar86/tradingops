@@ -11,23 +11,32 @@
 
 ### Step 2: Add GitHub Secrets ⚠️ (TODO - You Do This)
 
+### Step 2a: Add GitHub Secrets (Sensitive)
 Go to: https://github.com/sivankumar86/tradingops/settings/secrets/actions
 
 Add these 3 required secrets:
-
 ```
-1. SAMCO_API_KEY
-   Value: <your-samco-api-key>
-
-2. SAMCO_API_SECRET
-   Value: <your-samco-api-secret>
-
-3. ALPHAVANTAGE_API_KEY
-   Value: <your-alphavantage-key>
+1. SAMCO_API_KEY = <your-samco-api-key>
+2. SAMCO_API_SECRET = <your-samco-api-secret>
+3. ALPHAVANTAGE_API_KEY = <your-alphavantage-key>
 ```
 
-**Hardcoded in workflow:**
-- AWS role ARN, SES emails, and other non-sensitive config
+### Step 2b: Add GitHub Variables (Non-Sensitive)
+Go to: https://github.com/sivankumar86/tradingops/settings/variables/actions
+
+Add these 10 variables:
+```
+1. AWS_ROLE_ARN = arn:aws:iam::640721114561:role/tradingops-github-actions-role
+2. STACK_NAME = tradingops
+3. STACK_NAME_ALGO = tradingops-paper
+4. SES_REGION = ap-southeast-2
+5. SES_FROM_EMAIL = tradingops@anaithum.com
+6. SES_TO_EMAIL = lakhshi@anaithum.com
+7. SES_IDENTITY_DOMAIN = anaithum.com
+8. SES_CONFIGURATION_SET = my-first-configuration-set
+9. SIGNAL_MAP = NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES
+10. OPTION_STRATEGIES = iron_condor,naked_put,naked_call
+```
 
 ## ✨ How It Works
 

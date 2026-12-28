@@ -55,7 +55,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::640721114561:role/tradingops-github-actions-role
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Set up Python
@@ -72,8 +72,8 @@ jobs:
           SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
           SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
-          SES_TO_EMAIL: lakhshi@anaithum.com
-          STACK_NAME: tradingops
+          SES_TO_EMAIL: ${{ vars.SES_TO_EMAIL }}
+          STACK_NAME: ${{ vars.STACK_NAME }}
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |
           cat > deploy_input.txt <<EOF
@@ -116,7 +116,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::640721114561:role/tradingops-github-actions-role
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Set up Python
@@ -133,13 +133,13 @@ jobs:
           SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
           SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
-          SES_REGION: ap-southeast-2
-          SES_FROM_EMAIL: tradingops@anaithum.com
-          SES_IDENTITY_DOMAIN: anaithum.com
-          SES_CONFIGURATION_SET: my-first-configuration-set
-          SIGNAL_MAP: 'NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES'
-          OPTION_STRATEGIES: 'iron_condor,naked_put,naked_call'
-          STACK_NAME: tradingops-paper
+          SES_REGION: ${{ vars.SES_REGION }}
+          SES_FROM_EMAIL: ${{ vars.SES_FROM_EMAIL }}
+          SES_IDENTITY_DOMAIN: ${{ vars.SES_IDENTITY_DOMAIN }}
+          SES_CONFIGURATION_SET: ${{ vars.SES_CONFIGURATION_SET }}
+          SIGNAL_MAP: ${{ vars.SIGNAL_MAP }}
+          OPTION_STRATEGIES: ${{ vars.OPTION_STRATEGIES }}
+          STACK_NAME: ${{ vars.STACK_NAME_ALGO }}
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |
           cat > deploy_input.txt <<EOF
