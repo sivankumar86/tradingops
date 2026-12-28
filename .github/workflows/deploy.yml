@@ -80,7 +80,7 @@ jobs:
           $ALPHAVANTAGE_API_KEY
           ap-southeast-2
           tradingops@anaithum.com
-          lakhshi@anaithum.com
+          sivankumar86@gmail.com
           anaithum.com
           EOF
 
@@ -146,6 +146,7 @@ jobs:
           iron_condor,naked_put,naked_call
           25.0
           75.0
+          sivankumar86@gmail.com
           EOF
 
           cat deploy_input.txt | ./deploy.sh
