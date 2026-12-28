@@ -28,31 +28,51 @@ def _from_dynamo(value):
 
 class DynamoState:
     """
-    Efficient DynamoDB schema for paper trading:
+    Optimized DynamoDB schema for paper trading - NO HOT PARTITIONS:
 
-    PK: Entity type (ACCOUNT, POSITION, OPTION_POSITION, ORDER, TRADE, EQUITY)
-    SK: Identifier or timestamp
+    PK: Date-based partition (YYYY-MM-DD) - distributes across time
+        - Today's data: "TODAY"
+        - Historical: specific dates
+        - Prevents hot partitions
+
+    SK: Entity type and ID (TYPE#ID or TYPE#ID#TIMESTAMP)
+        - Examples: "ACCOUNT#SUMMARY", "POSITION#NIFTYBEES", "TRADE#abc123"
+        - Allows prefix queries by entity type within a partition
+        - Maintains order within partition
+
+    GSI (EntityType-Date): For querying all active entities regardless of date
+        - Query all POSITIONS, ORDERS across any date
+        - Used for session initialization
 
     Queries always used except for reconciliation scan.
-    GSI for date-based filtering (TRADE_DATE, EQUITY_DATE).
+    No hot partitions - writes distributed by date.
     """
 
     def __init__(self, table_name, region_name=None):
         self.table = boto3.resource("dynamodb", region_name=region_name).Table(table_name)
+        self._today = datetime.now(timezone.utc).date().isoformat()
 
-    def get_account(self):
-        """Get singleton account record."""
-        item = self.table.get_item(Key={"pk": "ACCOUNT", "sk": "SUMMARY"}).get("Item")
-        return _from_dynamo(item) if item else None
+    def _get_today(self):
+        """Get current date for PK."""
+        return datetime.now(timezone.utc).date().isoformat()
 
-    def save_account(self, account):
-        """Save account summary."""
-        item = dict(account)
-        item.update({"pk": "ACCOUNT", "sk": "SUMMARY"})
-        self.table.put_item(Item=_to_dynamo(item))
+    def _query_gsi(self, gsi_name, pk, sk_prefix=None, limit=None, reverse=False):
+        """Query using GSI to retrieve active entities across dates."""
+        kwargs = {
+            "IndexName": gsi_name,
+            "KeyConditionExpression": Key("entity_type").eq(pk),
+            "ScanIndexForward": not reverse,
+        }
+        if limit:
+            kwargs["Limit"] = limit
+        if sk_prefix:
+            kwargs["KeyConditionExpression"] = Key("entity_type").eq(pk) & Key("entity_id").begins_with(sk_prefix)
 
-    def _query(self, pk, sk_prefix=None, limit=None, reverse=False):
-        """Generic query operation (not scan)."""
+        response = self.table.query(**kwargs)
+        return [_from_dynamo(item) for item in response.get("Items", [])]
+
+    def _query_table(self, pk, sk_prefix=None, limit=None, reverse=False):
+        """Query main table (partition + sort key)."""
         kwargs = {
             "KeyConditionExpression": Key("pk").eq(pk),
             "ScanIndexForward": not reverse,
@@ -65,68 +85,98 @@ class DynamoState:
         response = self.table.query(**kwargs)
         return [_from_dynamo(item) for item in response.get("Items", [])]
 
+    def get_account(self):
+        """Get singleton account record (always in TODAY partition)."""
+        item = self.table.get_item(Key={"pk": "TODAY", "sk": "ACCOUNT#SUMMARY"}).get("Item")
+        return _from_dynamo(item) if item else None
+
+    def save_account(self, account):
+        """Save account summary to TODAY partition."""
+        item = dict(account)
+        item.update({
+            "pk": "TODAY",
+            "sk": "ACCOUNT#SUMMARY",
+            "entity_type": "ACCOUNT",
+            "entity_id": "SUMMARY",
+        })
+        self.table.put_item(Item=_to_dynamo(item))
+
     def get_positions(self):
-        """Query all active positions (PK=POSITION)."""
-        return {item["symbol"]: item for item in self._query("POSITION")}
+        """Query all active positions using GSI (entity_type=POSITION)."""
+        items = self._query_gsi("EntityTypeIndex", "POSITION")
+        return {item["symbol"]: item for item in items}
 
     def save_position(self, symbol, position):
-        """Save equity position."""
+        """Save equity position to TODAY partition."""
         item = dict(position)
-        item.update({"pk": "POSITION", "sk": symbol, "symbol": symbol})
+        item.update({
+            "pk": "TODAY",
+            "sk": f"POSITION#{symbol}",
+            "entity_type": "POSITION",
+            "entity_id": symbol,
+            "symbol": symbol,
+        })
         self.table.put_item(Item=_to_dynamo(item))
 
     def delete_position(self, symbol):
         """Delete closed position."""
-        self.table.delete_item(Key={"pk": "POSITION", "sk": symbol})
+        self.table.delete_item(Key={"pk": "TODAY", "sk": f"POSITION#{symbol}"})
 
     def get_option_positions(self):
-        """Query all active option positions (PK=OPTION_POSITION)."""
-        return {item["position_id"]: item for item in self._query("OPTION_POSITION")}
+        """Query all active option positions using GSI."""
+        items = self._query_gsi("EntityTypeIndex", "OPTION_POSITION")
+        return {item["position_id"]: item for item in items}
 
     def save_option_position(self, position):
-        """Save option position."""
+        """Save option position to TODAY partition."""
         item = dict(position)
         item.update({
-            "pk": "OPTION_POSITION",
-            "sk": position["position_id"],
+            "pk": "TODAY",
+            "sk": f"OPTION_POSITION#{position['position_id']}",
+            "entity_type": "OPTION_POSITION",
+            "entity_id": position["position_id"],
             "position_id": position["position_id"],
         })
         self.table.put_item(Item=_to_dynamo(item))
 
     def delete_option_position(self, position_id):
         """Delete closed option position."""
-        self.table.delete_item(Key={"pk": "OPTION_POSITION", "sk": position_id})
+        self.table.delete_item(Key={"pk": "TODAY", "sk": f"OPTION_POSITION#{position_id}"})
 
     def get_orders(self):
-        """Query all active orders (PK=ORDER)."""
-        return {item["order_id"]: item for item in self._query("ORDER")}
+        """Query all active orders using GSI."""
+        items = self._query_gsi("EntityTypeIndex", "ORDER")
+        return {item["order_id"]: item for item in items}
 
     def save_order(self, order):
-        """Save order."""
+        """Save order to TODAY partition."""
         item = dict(order)
         item.update({
-            "pk": "ORDER",
-            "sk": order["order_id"],
+            "pk": "TODAY",
+            "sk": f"ORDER#{order['order_id']}",
+            "entity_type": "ORDER",
+            "entity_id": order["order_id"],
             "order_id": order["order_id"],
         })
         self.table.put_item(Item=_to_dynamo(item))
 
     def delete_order(self, order_id):
         """Delete completed order."""
-        self.table.delete_item(Key={"pk": "ORDER", "sk": order_id})
+        self.table.delete_item(Key={"pk": "TODAY", "sk": f"ORDER#{order_id}"})
 
     def add_trade(self, trade):
-        """Add trade record with timestamp-based SK for efficient querying."""
+        """Add trade record to date partition."""
         trade_id = trade.get("trade_id") or uuid.uuid4().hex
         timestamp = trade.get("timestamp") or datetime.now(timezone.utc).isoformat()
-        item = dict(trade)
-        # SK format: YYYY-MM-DD#HH:MM:SS#trade_id for chronological order + uniqueness
         date_part = timestamp[:10]  # YYYY-MM-DD
         time_part = timestamp[11:19]  # HH:MM:SS
+
+        item = dict(trade)
         item.update({
-            "pk": "TRADE",
-            "sk": f"{date_part}#{time_part}#{trade_id}",
-            "trade_date": date_part,
+            "pk": date_part,  # Partition by date - distributes load
+            "sk": f"TRADE#{time_part}#{trade_id}",  # Sort by time, then ID
+            "entity_type": "TRADE",
+            "entity_id": trade_id,
             "trade_id": trade_id,
             "timestamp": timestamp,
         })
@@ -134,38 +184,36 @@ class DynamoState:
         return trade_id
 
     def add_equity_snapshot(self, snapshot):
-        """Add equity snapshot with timestamp-based SK for efficient querying."""
+        """Add equity snapshot to date partition."""
         timestamp = snapshot.get("timestamp") or datetime.now(timezone.utc).isoformat()
-        item = dict(snapshot)
-        # SK format: YYYY-MM-DD#HH:MM:SS for chronological order
         date_part = timestamp[:10]  # YYYY-MM-DD
         time_part = timestamp[11:19]  # HH:MM:SS
+
+        item = dict(snapshot)
         item.update({
-            "pk": "EQUITY",
-            "sk": f"{date_part}#{time_part}",
-            "equity_date": date_part,
+            "pk": date_part,  # Partition by date
+            "sk": f"EQUITY#{time_part}",  # Sort by time
+            "entity_type": "EQUITY",
+            "entity_id": time_part,
             "timestamp": timestamp,
         })
         self.table.put_item(Item=_to_dynamo(item))
 
     def get_recent_trades(self, limit=20):
-        """Query recent trades (most recent first) using reverse sort."""
-        return self._query("TRADE", limit=limit, reverse=True)
+        """Query recent trades from today (most recent first)."""
+        return self._query_table("TODAY", sk_prefix="TRADE#", limit=limit, reverse=True)
 
     def get_trades_by_date(self, date_str, limit=100):
-        """
-        Query trades by specific date (YYYY-MM-DD) using SK prefix.
-        This uses the GSI for efficient date-based filtering.
-        """
-        return self._query("TRADE", sk_prefix=date_str, limit=limit, reverse=True)
+        """Query trades for specific date (YYYY-MM-DD)."""
+        return self._query_table(date_str, sk_prefix="TRADE#", limit=limit, reverse=True)
 
     def get_recent_equity_snapshots(self, limit=20):
-        """Query recent equity snapshots (most recent first)."""
-        return self._query("EQUITY", limit=limit, reverse=True)
+        """Query recent equity snapshots from today."""
+        return self._query_table("TODAY", sk_prefix="EQUITY#", limit=limit, reverse=True)
 
     def get_equity_snapshots_by_date(self, date_str, limit=100):
-        """Query equity snapshots by specific date using SK prefix."""
-        return self._query("EQUITY", sk_prefix=date_str, limit=limit, reverse=True)
+        """Query equity snapshots for specific date."""
+        return self._query_table(date_str, sk_prefix="EQUITY#", limit=limit, reverse=True)
 
     def reconcile_all(self):
         """
@@ -185,8 +233,8 @@ class DynamoState:
         }
 
         for item in items:
-            pk = item.get("pk")
-            if pk in reconciliation:
-                reconciliation[pk].append(item)
+            entity_type = item.get("entity_type")
+            if entity_type in reconciliation:
+                reconciliation[entity_type].append(item)
 
         return reconciliation

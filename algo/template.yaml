@@ -250,9 +250,9 @@ Resources:
           AttributeType: S
         - AttributeName: sk
           AttributeType: S
-        - AttributeName: trade_date
+        - AttributeName: entity_type
           AttributeType: S
-        - AttributeName: equity_date
+        - AttributeName: entity_id
           AttributeType: S
       KeySchema:
         - AttributeName: pk
@@ -260,19 +260,11 @@ Resources:
         - AttributeName: sk
           KeyType: RANGE
       GlobalSecondaryIndexes:
-        - IndexName: TradeByDateIndex
-          Keys:
-            - AttributeName: pk
+        - IndexName: EntityTypeIndex
+          KeySchema:
+            - AttributeName: entity_type
               KeyType: HASH
-            - AttributeName: trade_date
-              KeyType: RANGE
-          Projection:
-            ProjectionType: ALL
-        - IndexName: EquityByDateIndex
-          Keys:
-            - AttributeName: pk
-              KeyType: HASH
-            - AttributeName: equity_date
+            - AttributeName: entity_id
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
