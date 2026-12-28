@@ -125,3 +125,4 @@ if __name__ == "__main__":
 # Final test - signal fixes and email
 # Force redeploy indicators
 # Final signal fix - column checks
+# ADX fix
