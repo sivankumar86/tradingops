@@ -44,8 +44,10 @@ Go to: https://github.com/sivankumar86/tradingops/settings/variables/actions
 | `SES_TO_EMAIL` | `lakhshi@anaithum.com` | ✅ Yes |
 | `SES_IDENTITY_DOMAIN` | `anaithum.com` | ✅ Yes |
 | `SES_CONFIGURATION_SET` | `my-first-configuration-set` | ✅ Yes |
-| `SIGNAL_MAP` | `NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES` | ✅ Yes |
-| `OPTION_STRATEGIES` | `iron_condor,naked_put,naked_call` | ✅ Yes |
+
+**Hardcoded (Part of code, not variables):**
+- `SIGNAL_MAP` = `NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES`
+- `OPTION_STRATEGIES` = `iron_condor,naked_put,naked_call`
 
 ### Method 2: GitHub CLI
 

@@ -140,8 +140,8 @@ jobs:
           SES_FROM_EMAIL: ${{ vars.SES_FROM_EMAIL || 'tradingops@anaithum.com' }}
           SES_IDENTITY_DOMAIN: ${{ vars.SES_IDENTITY_DOMAIN || 'anaithum.com' }}
           SES_CONFIGURATION_SET: ${{ vars.SES_CONFIGURATION_SET || 'my-first-configuration-set' }}
-          SIGNAL_MAP: ${{ vars.SIGNAL_MAP || 'NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES' }}
-          OPTION_STRATEGIES: ${{ vars.OPTION_STRATEGIES || 'iron_condor,naked_put,naked_call' }}
+          SIGNAL_MAP: 'NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES'
+          OPTION_STRATEGIES: 'iron_condor,naked_put,naked_call'
           STACK_NAME: ${{ vars.STACK_NAME_ALGO || 'tradingops-paper' }}
           AWS_REGION: ${{ env.AWS_REGION }}
         run: |

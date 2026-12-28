@@ -21,10 +21,10 @@ Add these 3 required secrets:
 3. ALPHAVANTAGE_API_KEY = <your-alphavantage-key>
 ```
 
-### Step 2b: Add GitHub Variables (Non-Sensitive)
+### Step 2b: Add GitHub Variables (Optional - Use Defaults)
 Go to: https://github.com/sivankumar86/tradingops/settings/variables/actions
 
-Add these 10 variables:
+Add these 8 variables **(Optional - defaults already set)**:
 ```
 1. AWS_ROLE_ARN = arn:aws:iam::640721114561:role/tradingops-github-actions-role
 2. STACK_NAME = tradingops
@@ -34,9 +34,11 @@ Add these 10 variables:
 6. SES_TO_EMAIL = lakhshi@anaithum.com
 7. SES_IDENTITY_DOMAIN = anaithum.com
 8. SES_CONFIGURATION_SET = my-first-configuration-set
-9. SIGNAL_MAP = NIFTY 50:NIFTYBEES,NIFTY BANK:BANKBEES
-10. OPTION_STRATEGIES = iron_condor,naked_put,naked_call
 ```
+
+**Hardcoded (no need to set):**
+- SIGNAL_MAP (defined in algo code)
+- OPTION_STRATEGIES (defined in algo code)
 
 ## ✨ How It Works
 
