@@ -8,13 +8,14 @@ SAMCO_SYMBOLS = ["NIFTY BANK", "NIFTY 50"]
 
 def analysis(df, symbol):
     ldf = df.tail(1)
-    rsi_buy = bool(ldf["rsi_adx_buy"].item())
-    rsi_sell = bool(ldf["rsi_adx_sell"].item())
-    c_buy = bool(ldf["candle_buy"].item())
-    iron = bool(ldf["iron_condor"].item())
-    rsi_val = float(ldf["rsi"].item())
-    close_to_mid = bool(ldf["close_to_range_mid"].item())
-    consolidation = bool(ldf["in_consolidation"].item())
+    # Safely convert to bool, defaulting to False if NaN
+    rsi_buy = bool(ldf["rsi_adx_buy"].item()) if pd.notna(ldf["rsi_adx_buy"].item()) else False
+    rsi_sell = bool(ldf["rsi_adx_sell"].item()) if pd.notna(ldf["rsi_adx_sell"].item()) else False
+    c_buy = bool(ldf["candle_buy"].item()) if pd.notna(ldf["candle_buy"].item()) else False
+    iron = bool(ldf["iron_condor"].item()) if pd.notna(ldf["iron_condor"].item()) else False
+    rsi_val = float(ldf["rsi"].item()) if pd.notna(ldf["rsi"].item()) else 0.0
+    close_to_mid = bool(ldf["close_to_range_mid"].item()) if pd.notna(ldf["close_to_range_mid"].item()) else False
+    consolidation = bool(ldf["in_consolidation"].item()) if pd.notna(ldf["in_consolidation"].item()) else False
 
     day = ldf["date"].item()
 
