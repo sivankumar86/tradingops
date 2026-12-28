@@ -250,11 +250,32 @@ Resources:
           AttributeType: S
         - AttributeName: sk
           AttributeType: S
+        - AttributeName: trade_date
+          AttributeType: S
+        - AttributeName: equity_date
+          AttributeType: S
       KeySchema:
         - AttributeName: pk
           KeyType: HASH
         - AttributeName: sk
           KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: TradeByDateIndex
+          Keys:
+            - AttributeName: pk
+              KeyType: HASH
+            - AttributeName: trade_date
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: EquityByDateIndex
+          Keys:
+            - AttributeName: pk
+              KeyType: HASH
+            - AttributeName: equity_date
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
 
   PaperTradingFunction:
     Type: AWS::Serverless::Function
