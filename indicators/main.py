@@ -123,3 +123,4 @@ if __name__ == "__main__":
 # Both indicators and algo final test
 # Email test - should send to sivankumar86@gmail.com - Tue Dec 29 04:19:52 AEDT 2026
 # Final test - signal fixes and email
+# Force redeploy indicators
