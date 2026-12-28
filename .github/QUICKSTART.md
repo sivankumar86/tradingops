@@ -11,7 +11,8 @@
 
 ### Step 2: Add GitHub Secrets ⚠️ (TODO - You Do This)
 
-### Step 2a: Add GitHub Secrets (Sensitive)
+### Step 2: Add 3 GitHub Secrets
+
 Go to: https://github.com/sivankumar86/tradingops/settings/secrets/actions
 
 Add these 3 required secrets:
@@ -21,24 +22,12 @@ Add these 3 required secrets:
 3. ALPHAVANTAGE_API_KEY = <your-alphavantage-key>
 ```
 
-### Step 2b: Add GitHub Variables (Optional - Use Defaults)
-Go to: https://github.com/sivankumar86/tradingops/settings/variables/actions
+**That's it!** Everything else is hardcoded in the workflow.
 
-Add these 8 variables **(Optional - defaults already set)**:
-```
-1. AWS_ROLE_ARN = arn:aws:iam::640721114561:role/tradingops-github-actions-role
-2. STACK_NAME = tradingops
-3. STACK_NAME_ALGO = tradingops-paper
-4. SES_REGION = ap-southeast-2
-5. SES_FROM_EMAIL = tradingops@anaithum.com
-6. SES_TO_EMAIL = lakhshi@anaithum.com
-7. SES_IDENTITY_DOMAIN = anaithum.com
-8. SES_CONFIGURATION_SET = my-first-configuration-set
-```
-
-**Hardcoded (no need to set):**
-- SIGNAL_MAP (defined in algo code)
-- OPTION_STRATEGIES (defined in algo code)
+**Hardcoded config:**
+- AWS_ROLE_ARN: `arn:aws:iam::640721114561:role/tradingops-github-actions-role`
+- SES emails, regions, and configuration
+- SIGNAL_MAP and OPTION_STRATEGIES (code config)
 
 ## ✨ How It Works
 
