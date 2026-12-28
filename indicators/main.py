@@ -117,3 +117,4 @@ if __name__ == "__main__":
 # CI test - Tue Dec 29 04:10:59 AEDT 2026
 # CI retry - Tue Dec 29 04:12:23 AEDT 2026
 # Both indicators and algo test
+# CI retry with updated IAM - Tue Dec 29 04:13:45 AEDT 2026
