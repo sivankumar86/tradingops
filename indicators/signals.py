@@ -93,8 +93,8 @@ def adx_alert(df, symbol):
     else:
         direction = "rising" if change_3 > 0 else "falling"
 
-    adx_pos = ldf["adx_pos"].item()
-    adx_neg = ldf["adx_neg"].item()
+    adx_pos = ldf["adx_pos"].item() if pd.notna(ldf["adx_pos"].item()) else 0.0
+    adx_neg = ldf["adx_neg"].item() if pd.notna(ldf["adx_neg"].item()) else 0.0
     di_bias = "bullish" if adx_pos > adx_neg else "bearish"
     return {
         "symbol": symbol,
